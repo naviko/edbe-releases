@@ -1,19 +1,31 @@
-Copyright (c) 2026 naviko
+Copyright (c) 2026 naviko. All rights reserved.
 
-Elastic License 2.0
-
-URL: https://www.elastic.co/licensing/elastic-license
+edbe License 1.0
 
 ## Acceptance
 
 By using the software, you agree to all of the terms and conditions below.
 
-## Copyright License
+## The Software
+
+edbe is closed source. The licensor makes it available in compiled form
+(libraries and programs), together with header files, language bindings,
+examples and documentation, some of which are delivered as source so that the
+compiled form can be used. The source code of the compiled parts is not part of
+the software, and these terms grant no rights to it.
+
+## License
 
 The licensor grants you a non-exclusive, royalty-free, worldwide,
-non-sublicensable, non-transferable license to use, copy, distribute, make
-available, and prepare derivative works of the software, in each case subject to
-the limitations and conditions below.
+non-sublicensable, non-transferable license, in each case subject to the
+limitations and conditions below, to:
+
+- use the software, for any purpose, commercial purposes included;
+- copy the software, and distribute it as part of an application or product of
+  your own that adds substantial functionality of its own to it;
+- change the header files, language bindings and examples as far as needed to
+  use the software with your application, and distribute them so changed as
+  part of that application.
 
 ## Limitations
 
@@ -21,39 +33,46 @@ You may not provide the software to third parties as a hosted or managed
 service, where the service provides users with access to any substantial set of
 the features or functionality of the software.
 
-You may not move, change, disable, or circumvent the license key functionality
-in the software, and you may not remove or obscure any functionality in the
-software that is protected by the license key.
+You may not distribute the software on its own, or as part of a product whose
+main purpose is to give others the features or functionality of the software.
+
+You may not reverse engineer, decompile or disassemble the compiled parts of
+the software, or otherwise try to obtain their source code, except to the extent
+that the law gives you this right despite this limitation.
+
+You may not change the compiled parts of the software, or prepare derivative
+works of them.
+
+You may not use, copy or disclose source code of the compiled parts that
+reaches you without the licensor's written permission.
 
 You may not alter, remove, or obscure any licensing, copyright, or other notices
-of the licensor in the software. Any use of the licensor’s trademarks is subject
+of the licensor in the software. Any use of the licensor's trademarks is subject
 to applicable law.
 
 ## Patents
 
 The licensor grants you a license, under any patent claims the licensor can
-license, or becomes able to license, to make, have made, use, sell, offer for
-sale, import and have imported the software, in each case subject to the
-limitations and conditions in this license. This license does not cover any
-patent claims that you cause to be infringed by modifications or additions to
-the software. If you or your company make any written claim that the software
-infringes or contributes to infringement of any patent, your patent license for
-the software granted under these terms ends immediately. If your company makes
-such a claim, your patent license ends immediately for work on behalf of your
-company.
+license, or becomes able to license, to use, sell, offer for sale, import and
+have imported the software, in each case subject to the limitations and
+conditions in this license. If you or your company make any written claim that
+the software infringes or contributes to infringement of any patent, your patent
+license for the software granted under these terms ends immediately. If your
+company makes such a claim, your patent license ends immediately for work on
+behalf of your company.
 
 ## Notices
 
 You must ensure that anyone who gets a copy of any part of the software from you
 also gets a copy of these terms.
 
-If you modify the software, you must include in any modified copies of the
-software prominent notices stating that you have modified the software.
+If you change a header file, a language binding or an example, you must include
+in the changed copy a prominent notice stating that you have changed it.
 
 ## No Other Rights
 
 These terms do not imply any licenses other than those expressly granted in
-these terms.
+these terms. All rights these terms do not grant are reserved.
 
 ## Termination
 

@@ -1,4 +1,4 @@
-/* edbe — Embedded Database Engine: stable C ABI (ABI 1.9)
+/* edbe — Embedded Database Engine: stable C ABI (ABI 1.10)
  *
  * Every function returns DB_Status; results travel through out-parameters.
  * Non-negative codes are success states, negative codes are errors.
@@ -12,8 +12,18 @@
  *      COLLECTION ... (fields), ALTER COLLECTION) rejects a document.
  * 1.9: a statement's own label and principal (db_stmt_set_label / db_stmt_set_principal); the
  *      change set of every commit (db_set_commit_hook, db_journal_entry_changes, db_changes_next).
+ * 1.10: no new call. UPDATE and DELETE FROM return one row, {"affected": n}: the records the
+ *      statement changed (db_step gives DB_ROW once; the write is done by then). A DB_Tx, and a
+ *      DB_Stmt or DB_Result, may be used from any thread, by one thread at a time: each call may
+ *      come from another thread than the one before. A DB_TYPE_BYTES parameter given as a
+ *      statement's document (PUT ? ?) is stored as those bytes, whatever they spell.
+ *
+ * Threads. A DB may be used by several threads at once, each with its own transactions. A
+ * DB_Tx, DB_Stmt or DB_Result is used by one thread at a time; which thread makes a call does
+ * not matter (since 1.10; before, it had to be the one that created it). What a call hands
+ * back "until the calling thread's next call" is to be copied before the caller moves on.
  */
-#define EDBE_VERSION "0.1.2"
+#define EDBE_VERSION "0.1.3"
 #ifndef EDBE_H
 #define EDBE_H
 
@@ -157,7 +167,7 @@ void      db_options_init(DB_Options *o);
 DB_Status db_open(const char *path, const DB_Options *options, DB **out_db);   /* path NULL or ":memory:" = in-memory */
 DB_Status db_close(DB *db);
 uint32_t  db_abi_version(void);                 /* major << 16 | minor */
-const char *db_version(void);                   /* engine version, e.g. "0.1.2" (EDBE_VERSION of the matching header) */
+const char *db_version(void);                   /* engine version, e.g. "0.1.3" (EDBE_VERSION of the matching header) */
 const char *db_errmsg(const DB *db);            /* last error on this handle (any thread); db NULL: why the calling thread's last db_open failed */
 int32_t   db_errpos(const DB *db);              /* byte offset of a syntax error, or -1 */
 /* The last error raised by a call on this transaction (or on a statement or result of it):

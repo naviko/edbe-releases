@@ -22,10 +22,23 @@ mod ffi {
     use super::*;
 
     #[repr(C)]
+    #[derive(Clone, Copy)]
     pub struct Slice {
         pub data: *const c_void,
         pub length: usize,
     }
+
+    // DB_Change (ABI 1.9)
+    #[repr(C)]
+    pub struct Change {
+        pub kind: u32,
+        pub flags: u32,
+        pub collection: Slice,
+        pub id: Slice,
+        pub doc: Slice,
+    }
+
+    pub type CommitFn = Option<unsafe extern "C" fn(ctx: *mut c_void, txid: u64, changes: Slice)>;
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -95,6 +108,8 @@ mod ffi {
         pub fn db_tx_execute(tx: *mut c_void, sql: *const c_char) -> i32;
         pub fn db_commit(tx: *mut c_void) -> i32;
         pub fn db_rollback(tx: *mut c_void) -> i32;
+        pub fn db_set_commit_hook(db: *mut c_void, f: CommitFn, ctx: *mut c_void, flags: u32) -> i32; // ABI 1.9
+        pub fn db_changes_next(changes: Slice, pos: *mut usize, out: *mut Change) -> i32; // ABI 1.9
     }
 }
 
@@ -318,9 +333,81 @@ pub fn abi_version() -> (u32, u32) {
     (v >> 16, v & 0xffff)
 }
 
+/// What one entry of a commit's change set says changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChangeKind {
+    /// a record was inserted
+    Insert,
+    /// a record was updated
+    Update,
+    /// a record was deleted
+    Delete,
+    /// the collection's records changed; which ones is not listed (past 10,000 records in one
+    /// transaction)
+    Collection,
+    /// collections, fields or indexes changed
+    Schema,
+    /// grants or policies changed
+    Grants,
+    /// `LINK` / `UNLINK`, or the edges of a deleted record
+    Edges,
+}
+
+/// One entry of a commit's change set, as [`Database::set_commit_hook`] hands it over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    pub kind: ChangeKind,
+    /// empty for `Schema`, `Grants` and `Edges`
+    pub collection: String,
+    /// the bare id as text; empty but for `Insert`, `Update` and `Delete`
+    pub id: String,
+    /// the id is a number (an `ID INTEGER` collection)
+    pub integer_id: bool,
+    /// a delete's document as JSON text, when the hook asked for deleted documents
+    pub doc: Option<String>,
+}
+
+type Hook = Box<dyn Fn(u64, &[Change]) + Send + Sync>;
+
+// The engine's commit hook: decodes the set (valid only during the call) and calls the closure.
+unsafe extern "C" fn on_commit(ctx: *mut c_void, txid: u64, set: ffi::Slice) {
+    let hook = &*(ctx as *const Hook);
+    let text = |s: &ffi::Slice| {
+        if s.length == 0 { String::new() } else { String::from_utf8_lossy(std::slice::from_raw_parts(s.data as *const u8, s.length)).into_owned() }
+    };
+    let mut changes = Vec::new();
+    let mut pos = 0usize;
+    let mut c = std::mem::MaybeUninit::<ffi::Change>::zeroed();
+    while ffi::db_changes_next(set, &mut pos, c.as_mut_ptr()) == 0 {
+        let c = &*c.as_ptr();
+        let kind = match c.kind {
+            1 => ChangeKind::Insert,
+            2 => ChangeKind::Update,
+            3 => ChangeKind::Delete,
+            4 => ChangeKind::Collection,
+            5 => ChangeKind::Schema,
+            6 => ChangeKind::Grants,
+            7 => ChangeKind::Edges,
+            _ => continue, // a kind of a newer engine
+        };
+        changes.push(Change {
+            kind,
+            collection: text(&c.collection),
+            id: text(&c.id),
+            integer_id: c.flags & 1 != 0,
+            doc: if c.doc.length == 0 { None } else { Some(text(&c.doc)) },
+        });
+    }
+    // the commit is made; a panic must not unwind into the engine
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hook(txid, &changes)));
+}
+
 /// An open database.
 pub struct Database {
     h: *mut c_void,
+    // every hook set, kept until the database is closed: a transaction begun before a hook was
+    // replaced or removed still calls it at its commit
+    hooks: std::sync::Mutex<Vec<Box<Hook>>>,
 }
 
 unsafe impl Send for Database {}
@@ -361,7 +448,37 @@ impl Database {
         if st < 0 {
             return Err(unsafe { engine_error(st, ffi::db_errmsg(std::ptr::null()), -1, None) });
         }
-        Ok(Database { h })
+        Ok(Database { h, hooks: std::sync::Mutex::new(Vec::new()) })
+    }
+
+    /// Calls `hook(txid, changes)` once each commit made through this handle is durable, on the
+    /// committing thread, in place of any hook set before. With `deleted_docs` a delete carries
+    /// the document it removed. A panic in the hook is caught and dropped: the commit is made.
+    ///
+    /// ```no_run
+    /// # let db = edbe::Database::open(":memory:")?;
+    /// db.set_commit_hook(|txid, changes| println!("{txid}: {changes:?}"), false)?;
+    /// # Ok::<(), edbe::Error>(())
+    /// ```
+    pub fn set_commit_hook<F>(&self, hook: F, deleted_docs: bool) -> Result<()>
+    where
+        F: Fn(u64, &[Change]) + Send + Sync + 'static,
+    {
+        let hook: Box<Hook> = Box::new(Box::new(hook));
+        let ctx = &*hook as *const Hook as *mut c_void;
+        let mut hooks = self.hooks.lock().unwrap_or_else(|e| e.into_inner());
+        let st = unsafe { ffi::db_set_commit_hook(self.h, Some(on_commit), ctx, deleted_docs as u32) };
+        if st < 0 {
+            return Err(self.owner().error(st, None));
+        }
+        hooks.push(hook);
+        Ok(())
+    }
+
+    /// Removes the commit hook.
+    pub fn clear_commit_hook(&self) -> Result<()> {
+        let st = unsafe { ffi::db_set_commit_hook(self.h, None, std::ptr::null_mut(), 0) };
+        if st < 0 { Err(self.owner().error(st, None)) } else { Ok(()) }
     }
 
     /// Runs one statement, `?` bound to `params` in order, and returns its rows as the text of
