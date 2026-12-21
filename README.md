@@ -48,7 +48,7 @@ Download the file for your language and platform from the [releases](../../relea
 ### Node.js / Bun
 
 ```sh
-npm install edbe-node-0.1.1-<platform>.tar.gz
+npm install edbe-node-0.1.2-<platform>.tar.gz
 ```
 
 ```js
@@ -61,7 +61,7 @@ db.query("SELECT name FROM users WHERE city = ?", ["Oslo"]);   // [ { name: "Ada
 ### Python
 
 ```sh
-pip install edbe-python-0.1.1-<platform>.tar.gz
+pip install edbe-python-0.1.2-<platform>.tar.gz
 ```
 
 ```python
@@ -74,8 +74,8 @@ list(db.query("SELECT name FROM users WHERE city = ?", "Oslo"))  # [{'name': 'Ad
 ### .NET
 
 ```sh
-tar xzf edbe-dotnet-0.1.1-<platform>.tar.gz
-dotnet add package Edbe --source edbe-dotnet-0.1.1-<platform>
+tar xzf edbe-dotnet-0.1.2-<platform>.tar.gz
+dotnet add package Edbe --source edbe-dotnet-0.1.2-<platform>
 ```
 
 ```csharp
@@ -88,8 +88,8 @@ db.Query("SELECT name FROM users WHERE city = ?", "Oslo");      // [ { "name": "
 ### C / C++
 
 ```sh
-tar xzf edbe-0.1.1-<platform>.tar.gz
-c++ -std=c++17 app.cpp -Iedbe-0.1.1-<platform> edbe-0.1.1-<platform>/libedbe.a -pthread -o app
+tar xzf edbe-0.1.2-<platform>.tar.gz
+c++ -std=c++17 app.cpp -Iedbe-0.1.2-<platform> edbe-0.1.2-<platform>/libedbe.a -pthread -o app
 ```
 
 ```cpp
@@ -107,7 +107,7 @@ int main() {
 ### Go
 
 ```sh
-go get github.com/naviko/edbe-releases/go@v0.1.1
+go get github.com/naviko/edbe-releases/go@v0.1.2
 ```
 
 ```go
@@ -118,11 +118,14 @@ db.Put("users:ada", map[string]any{"name": "Ada", "city": "Oslo"})
 db.Query("SELECT name FROM users WHERE city = ?", "Oslo")   // [map[name:Ada]]
 ```
 
+With cgo the engine's static library is linked into the program; with `CGO_ENABLED=0` the
+package loads its embedded shared library. Nothing is compiled from edbe's sources either way.
+
 ### Rust
 
 ```toml
 [dependencies]
-edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.1" }
+edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.2" }
 ```
 
 ```rust
@@ -136,7 +139,7 @@ db.query("SELECT name FROM users WHERE city = ?", &["Oslo".into()])?;   // [{"na
 ### Odin
 
 ```sh
-tar xzf edbe-odin-0.1.1-<platform>.tar.gz    # the package folder edbe/: put it beside your code
+tar xzf edbe-odin-0.1.2-<platform>.tar.gz    # the package folder edbe/: put it beside your code
 ```
 
 ```odin

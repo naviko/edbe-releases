@@ -88,6 +88,8 @@ mod ffi {
         pub fn db_stmt_run(stmt: *mut c_void, values: *const Value, count: u32, out: *mut Slice) -> i32;
         pub fn db_stmt_run_many(stmt: *mut c_void, params: Slice, out: *mut Slice) -> i32;
         pub fn db_stmt_finalize(stmt: *mut c_void) -> i32;
+        pub fn db_stmt_set_label(stmt: *mut c_void, label: *const c_char) -> i32; // ABI 1.9
+        pub fn db_stmt_set_principal(stmt: *mut c_void, principal: *const c_char) -> i32; // ABI 1.9
         pub fn db_begin(db: *mut c_void, mode: i32, out: *mut *mut c_void) -> i32;
         pub fn db_begin_as(db: *mut c_void, mode: i32, label: *const c_char, principal: *const c_char, out: *mut *mut c_void) -> i32;
         pub fn db_tx_execute(tx: *mut c_void, sql: *const c_char) -> i32;
@@ -579,6 +581,22 @@ impl Statement<'_> {
             return Err(self.owner.error(st, None));
         }
         Ok(rows(&out))
+    }
+
+    /// The label this statement runs and reads its rows under: `Some("")` the system, `None`
+    /// its transaction's or handle's again. The transaction's own label is left as it is.
+    pub fn set_label(&self, label: Option<&str>) -> Result<()> {
+        let c = label.map(cstring).transpose()?;
+        let st = unsafe { ffi::db_stmt_set_label(self.h, c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr())) };
+        if st < 0 { Err(self.owner.error(st, None)) } else { Ok(()) }
+    }
+
+    /// The principal this statement runs with (`@principal`): `Some("")` none, `None` its
+    /// transaction's or handle's again.
+    pub fn set_principal(&self, principal: Option<&str>) -> Result<()> {
+        let c = principal.map(cstring).transpose()?;
+        let st = unsafe { ffi::db_stmt_set_principal(self.h, c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr())) };
+        if st < 0 { Err(self.owner.error(st, None)) } else { Ok(()) }
     }
 }
 

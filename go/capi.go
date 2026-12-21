@@ -1,23 +1,25 @@
 package edbe
 
-// The engine's C API (include/edbe.h), called through purego: plain Go, no cgo and no C
-// compiler. The calls used take pointers (the statement API binds every value), except
-// db_stmt_run_many, whose DB_Slice of parameter lists purego passes by value on the
-// platforms the package carries an engine for (linux and darwin, amd64 and arm64).
+// The engine's C API (include/edbe.h), as the rest of the package calls it. Two files
+// implement it, chosen when the program is built:
+//
+//   - capi_static.go (cgo, the default when cgo is on: a C toolchain is installed): links the
+//     engine's static library, static/<platform>/libedbe.a, into the program. One binary,
+//     nothing written or loaded at run time.
+//   - capi_purego.go (CGO_ENABLED=0, the build tag edbe_purego, or a platform with no static
+//     library): plain Go through purego, loading the shared library this package embeds
+//     (lib/<platform>/), written once to the user's cache directory, or EDBE_LIBRARY.
+//
+// Both define the same c* functions below with the same signatures. Handles are the
+// engine's pointers held as unsafe.Pointer (C memory, which the collector ignores). Strings go
+// in as NUL-terminated bytes (cstr) and come back as Go copies. Values handed to the engine
+// point into pinned Go memory (runtime.Pinner), which cgo allows since Go 1.21.
+//
+// Not bound: db_query and db_tx_query (Prepare and Rows cover them, with parameters),
+// db_value_copy and db_value_free (every value is copied into Go memory before the call that
+// made it returns), and DB_Options' allocator hooks (Go cannot lend the engine its allocator).
 
-import (
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"runtime"
-	"sync"
-	"unsafe"
-
-	"github.com/ebitengine/purego"
-)
+import "unsafe"
 
 // value types (DB_Type)
 const (
@@ -29,11 +31,12 @@ const (
 	typeString  = 5
 	typeBytes   = 6
 	typeJSON    = 7
+	typeKey     = 8
 )
 
 // DB_Slice
 type dbSlice struct {
-	data   unsafe.Pointer // engine memory
+	data   unsafe.Pointer
 	length uintptr
 }
 
@@ -77,127 +80,71 @@ type dbOptions struct {
 	_                  [7]uint8
 }
 
-var (
-	dbOptionsInit  func(o *dbOptions)
-	dbOpen         func(path string, o *dbOptions, out *uintptr) int32
-	dbClose        func(db uintptr) int32
-	dbErrmsg       func(db uintptr) string
-	dbTxErrmsg     func(tx uintptr) string
-	dbErrpos       func(db uintptr) int32
-	dbTxErrpos     func(tx uintptr) int32
-	dbStatusStr    func(s int32) string
-	dbVersion      func() string
-	dbABIVersion   func() uint32
-	dbSetLabel     func(db uintptr, label *byte) int32
-	dbSetPrincipal func(db uintptr, principal *byte) int32
-	dbTxSetLabel   func(tx uintptr, label *byte) int32
-	dbTxSetPrinc   func(tx uintptr, principal *byte) int32
-	dbExecute      func(db uintptr, sql string) int32
-	dbPrepare      func(db uintptr, sql string, out *uintptr) int32
-	dbTxPrepare    func(tx uintptr, sql string, out *uintptr) int32
-	dbStmtRun      func(stmt uintptr, values *dbValue, count uint32, out *dbSlice) int32
-	dbStmtRunMany  func(stmt uintptr, params dbSlice, out *dbSlice) int32
-	dbStmtFinalize func(stmt uintptr) int32
-	dbBegin        func(db uintptr, mode int32, out *uintptr) int32
-	dbBeginAs      func(db uintptr, mode int32, label, principal *byte, out *uintptr) int32
-	dbTxExecute    func(tx uintptr, sql string) int32
-	dbCommit       func(tx uintptr) int32
-	dbRollback     func(tx uintptr) int32
-)
-
-var (
-	loadOnce sync.Once
-	loadErr  error
-)
-
-// load finds the engine library and binds the API, once. EDBE_LIBRARY names a library file to
-// use instead of the one in this package.
-func load() error {
-	loadOnce.Do(func() {
-		path := os.Getenv("EDBE_LIBRARY")
-		if path == "" {
-			path, loadErr = extractLibrary()
-			if loadErr != nil {
-				return
-			}
-		}
-		lib, err := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_GLOBAL)
-		if err != nil {
-			loadErr = fmt.Errorf("edbe: cannot load the engine library %s: %w", path, err)
-			return
-		}
-		bind := func(fn any, name string) { purego.RegisterLibFunc(fn, lib, name) }
-		bind(&dbOptionsInit, "db_options_init")
-		bind(&dbOpen, "db_open")
-		bind(&dbClose, "db_close")
-		bind(&dbErrmsg, "db_errmsg")
-		bind(&dbTxErrmsg, "db_tx_errmsg")
-		bind(&dbErrpos, "db_errpos")
-		bind(&dbTxErrpos, "db_tx_errpos")
-		bind(&dbStatusStr, "db_status_str")
-		bind(&dbVersion, "db_version")
-		bind(&dbABIVersion, "db_abi_version")
-		bind(&dbSetLabel, "db_set_label")
-		bind(&dbSetPrincipal, "db_set_principal")
-		bind(&dbTxSetLabel, "db_tx_set_label")
-		bind(&dbTxSetPrinc, "db_tx_set_principal")
-		bind(&dbExecute, "db_execute")
-		bind(&dbPrepare, "db_prepare")
-		bind(&dbTxPrepare, "db_tx_prepare")
-		bind(&dbStmtRun, "db_stmt_run")
-		bind(&dbStmtRunMany, "db_stmt_run_many")
-		bind(&dbStmtFinalize, "db_stmt_finalize")
-		bind(&dbBegin, "db_begin")
-		bind(&dbBeginAs, "db_begin_as")
-		bind(&dbTxExecute, "db_tx_execute")
-		bind(&dbCommit, "db_commit")
-		bind(&dbRollback, "db_rollback")
-		var o dbOptions
-		dbOptionsInit(&o)
-		if uintptr(o.structSize) != unsafe.Sizeof(o) {
-			loadErr = fmt.Errorf("edbe: the engine library's options are %d bytes, this package's %d: use the library of this package's release", o.structSize, unsafe.Sizeof(o))
-		}
-	})
-	return loadErr
+// DB_Stats
+type dbStats struct {
+	pageReads, pageWrites                uint64
+	collectionScans, indexSeeks          uint64
+	queries, queryNsTotal                uint64
+	txCommits, txRollbacks, txNsTotal    uint64
+	pagesReclaimed, pagesFree, fileBytes uint64
+	activeReaders, oldestSnapshotTx      uint64
 }
 
-// extractLibrary writes the library embedded for this platform into the user's cache
-// directory, once per library, and returns its path.
-func extractLibrary() (string, error) {
-	name := "libedbe.so"
-	if runtime.GOOS == "darwin" {
-		name = "libedbe.dylib"
+// DB_Journal_Info
+type dbJournalInfo struct {
+	generation [16]byte
+	baseTxid   uint64
+	lastTxid   uint64
+	bytes      uint64
+	term       uint64
+	entries    uint64
+	pageSize   uint32
+	_          uint32
+}
+
+// DB_Change
+type dbChange struct {
+	kind, flags         uint32
+	collection, id, doc dbSlice
+}
+
+// DB_Pool_Stats
+type dbPoolStats struct {
+	workers, queued, running        uint32
+	submitted, completed, cancelled uint64
+}
+
+// cstr is s as a C string: its bytes and a NUL. Keep the slice alive across the call.
+func cstr(s string) []byte {
+	b := make([]byte, len(s)+1)
+	copy(b, s)
+	return b
+}
+
+// sliceOf is b as a DB_Slice pointing into b (pin or keep b alive across the call).
+func sliceOf(b []byte) dbSlice {
+	if len(b) == 0 {
+		return dbSlice{}
 	}
-	data, err := fs.ReadFile(embedded, "lib/"+runtime.GOOS+"_"+runtime.GOARCH+"/"+name)
-	if err != nil {
-		return "", fmt.Errorf("edbe: this package holds no engine for %s/%s", runtime.GOOS, runtime.GOARCH)
+	return dbSlice{data: unsafe.Pointer(&b[0]), length: uintptr(len(b))}
+}
+
+// bytesOf is the engine memory a DB_Slice names, not copied.
+func bytesOf(s dbSlice) []byte {
+	if s.length == 0 || s.data == nil {
+		return nil
 	}
-	sum := sha256.Sum256(data)
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		dir = os.TempDir()
+	return unsafe.Slice((*byte)(s.data), s.length)
+}
+
+// goString copies a NUL-terminated C string ("" for NULL).
+func goString(p unsafe.Pointer) string {
+	if p == nil {
+		return ""
 	}
-	dir = filepath.Join(dir, "edbe", hex.EncodeToString(sum[:8]))
-	path := filepath.Join(dir, name)
-	if st, err := os.Stat(path); err == nil && st.Size() == int64(len(data)) {
-		return path, nil
+	n := 0
+	for *(*byte)(unsafe.Add(p, n)) != 0 {
+		n++
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("edbe: cannot write the engine library: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, name+".*")
-	if err != nil {
-		return "", fmt.Errorf("edbe: cannot write the engine library: %w", err)
-	}
-	_, werr := tmp.Write(data)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		os.Remove(tmp.Name())
-		return "", fmt.Errorf("edbe: cannot write the engine library to %s", dir)
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		os.Remove(tmp.Name())
-		return "", fmt.Errorf("edbe: cannot write the engine library: %w", err)
-	}
-	return path, nil
+	return string(unsafe.Slice((*byte)(p), n))
 }
