@@ -100,6 +100,7 @@ mod ffi {
         pub fn db_tx_prepare(tx: *mut c_void, sql: *const c_char, out: *mut *mut c_void) -> i32;
         pub fn db_stmt_run(stmt: *mut c_void, values: *const Value, count: u32, out: *mut Slice) -> i32;
         pub fn db_stmt_run_many(stmt: *mut c_void, params: Slice, out: *mut Slice) -> i32;
+        pub fn db_stmt_run_values(stmt: *mut c_void, values: *const Value, rows: u32, columns: u32, affected: *mut u64) -> i32; // ABI 1.11
         pub fn db_stmt_finalize(stmt: *mut c_void) -> i32;
         pub fn db_stmt_set_label(stmt: *mut c_void, label: *const c_char) -> i32; // ABI 1.9
         pub fn db_stmt_set_principal(stmt: *mut c_void, principal: *const c_char) -> i32; // ABI 1.9
@@ -698,6 +699,43 @@ impl Statement<'_> {
             return Err(self.owner.error(st, None));
         }
         Ok(rows(&out))
+    }
+
+    /// Runs the statement once for each row of `values` (`columns` values a row, row after
+    /// row) in one call, and returns how many records the runs wrote: one for each INSERT, PUT
+    /// and DELETE by key, what an UPDATE or DELETE FROM reports as affected. No rows are made
+    /// and nothing is copied or turned into JSON: the engine reads each number, text and byte
+    /// string where it lies in `values`. With `INSERT INTO c (a, b) VALUES (?, ?)` a record
+    /// is written from its fields alone.
+    ///
+    /// A row holds at most one value per placeholder. A run that fails ends the call with its
+    /// error; the runs before it stand, unless the statement belongs to a transaction that is
+    /// then rolled back.
+    pub fn execute_many(&self, values: &[Value], columns: usize) -> Result<u64> {
+        if columns == 0 || values.len() % columns != 0 {
+            return Err(invalid("execute_many: the values are not whole rows of `columns` values"));
+        }
+        let raw_values: Vec<ffi::Value> = values
+            .iter()
+            .map(|p| match p {
+                Value::Null => raw(&[], TYPE_NULL),
+                // (a number is read where the caller holds it: no copy)
+                Value::Bool(b) => ffi::Value { data: b as *const bool as *const c_void, length: 1, ty: TYPE_BOOL },
+                Value::Int(n) => ffi::Value { data: n as *const i64 as *const c_void, length: 8, ty: TYPE_INT64 },
+                Value::UInt(n) => ffi::Value { data: n as *const u64 as *const c_void, length: 8, ty: TYPE_UINT64 },
+                Value::Float(f) => ffi::Value { data: f as *const f64 as *const c_void, length: 8, ty: TYPE_FLOAT64 },
+                Value::Text(s) => raw(s.as_bytes(), TYPE_STRING),
+                Value::Bytes(b) => raw(b, TYPE_BYTES),
+                Value::Json(s) => raw(s.as_bytes(), TYPE_JSON),
+            })
+            .collect();
+        let mut affected: u64 = 0;
+        let rows = (values.len() / columns) as u32;
+        let st = unsafe { ffi::db_stmt_run_values(self.h, raw_values.as_ptr(), rows, columns as u32, &mut affected) };
+        if st < 0 {
+            return Err(self.owner.error(st, None));
+        }
+        Ok(affected)
     }
 
     /// The label this statement runs and reads its rows under: `Some("")` the system, `None`

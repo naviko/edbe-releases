@@ -138,6 +138,9 @@ func cStmtRun(s unsafe.Pointer, values *dbValue, n uint32, out *dbSlice) int32 {
 func cStmtRunMany(s unsafe.Pointer, params dbSlice, out *dbSlice) int32 {
 	return st(C.db_stmt_run_many(cst(s), cs(params), co(out)))
 }
+func cStmtRunValues(s unsafe.Pointer, values *dbValue, rows, columns uint32, affected *uint64) int32 {
+	return st(C.db_stmt_run_values(cst(s), cv(values), C.uint32_t(rows), C.uint32_t(columns), (*C.uint64_t)(unsafe.Pointer(affected))))
+}
 func cStmtReset(s unsafe.Pointer) int32    { return st(C.db_stmt_reset(cst(s))) }
 func cStmtFinalize(s unsafe.Pointer) int32 { return st(C.db_stmt_finalize(cst(s))) }
 func cStmtSetLabel(s unsafe.Pointer, l *byte) int32 {

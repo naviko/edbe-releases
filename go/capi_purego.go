@@ -56,6 +56,7 @@ var (
 	cStmtRowsJSON        func(stmt unsafe.Pointer, out *dbSlice) int32
 	cStmtRun             func(stmt unsafe.Pointer, values *dbValue, count uint32, out *dbSlice) int32
 	cStmtRunMany         func(stmt unsafe.Pointer, params dbSlice, out *dbSlice) int32
+	cStmtRunValues       func(stmt unsafe.Pointer, values *dbValue, rows, columns uint32, affected *uint64) int32
 	cStmtReset           func(stmt unsafe.Pointer) int32
 	cStmtFinalize        func(stmt unsafe.Pointer) int32
 	cStmtSetLabel        func(stmt unsafe.Pointer, label *byte) int32
@@ -180,6 +181,7 @@ func load() error {
 		bind(&cStmtRowsJSON, "db_stmt_rows_json")
 		bind(&cStmtRun, "db_stmt_run")
 		bind(&cStmtRunMany, "db_stmt_run_many")
+		bind(&cStmtRunValues, "db_stmt_run_values")
 		bind(&cStmtReset, "db_stmt_reset")
 		bind(&cStmtFinalize, "db_stmt_finalize")
 		bind(&cStmtSetLabel, "db_stmt_set_label")

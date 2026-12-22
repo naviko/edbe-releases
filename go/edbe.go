@@ -215,6 +215,10 @@ type Stmt struct {
 	tx       *Tx // nil for a statement of the DB
 	pin      runtime.Pinner
 	stepping bool // a DB statement between its first Step and its end holds its thread
+	// ExecMany's batch, kept between calls: every value's bytes in one buffer, one DB_Value each
+	batchBuf  []byte
+	batchVals []dbValue
+	batchOffs []int
 }
 
 // Key is a record address ("users:ada") bound as a key value: what GET, PUT, DELETE and LINK
@@ -398,6 +402,28 @@ func (db *DB) Query(sql string, params ...any) ([]map[string]any, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	return db.run(sql, params)
+}
+
+// JSONQuerier is the query operation QueryAs uses. Both *DB and *Tx implement it.
+type JSONQuerier interface {
+	QueryJSON(sql string, params ...any) (json.RawMessage, error)
+}
+
+// QueryAs decodes the result directly into a slice of T using encoding/json.
+// For a struct, match the selected columns with field names or json tags.
+// An empty result gives an empty slice. A query or decoding error gives a nil slice.
+func QueryAs[T any](q JSONQuerier, sql string, params ...any) ([]T, error) {
+	text, err := q.QueryJSON(sql, params...)
+	if err != nil {
+		return nil, err
+	}
+	rows := []T{}
+	if len(text) > 0 {
+		if err := json.Unmarshal(text, &rows); err != nil {
+			return nil, err
+		}
+	}
+	return rows, nil
 }
 
 // QueryJSON is Query returning the rows as the text of one JSON array.
@@ -1403,6 +1429,131 @@ func (s *Stmt) RunMany(rows [][]any) ([]map[string]any, error) {
 		return nil, newError(st, msg, pos)
 	}
 	return decodeRows(bytesOf(out))
+}
+
+// ExecMany runs the statement once for each list of parameters and returns how many records
+// the runs wrote: one for each INSERT, PUT and DELETE by key, what an UPDATE or DELETE FROM
+// reports as affected. No rows are made and no JSON is written for the values: a number, text
+// and []byte are handed to the engine as they are (a map, slice or struct is still bound as a
+// document, through encoding/json). With `INSERT INTO c (a, b) VALUES (?, ?)` a record is
+// written from its fields alone.
+//
+// Every list holds at most one value per placeholder. A run that fails ends the call, which
+// then returns the count of the runs before it with the error: on a DB those are committed,
+// each by itself; in a transaction they are undone with it.
+func (s *Stmt) ExecMany(rows [][]any) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.usable(); err != nil {
+		return 0, err
+	}
+	if s.tx == nil {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+	}
+	const maxRows, maxBytes = 8192, 4 << 20
+	var total int64
+	for start := 0; start < len(rows); {
+		// one batch: lists of one width, their values' bytes end to end in one buffer
+		buf, offs := s.batchBuf[:0], s.batchOffs[:0]
+		vals := s.batchVals[:0]
+		width := len(rows[start])
+		end := start
+		for end < len(rows) && len(rows[end]) == width && end-start < maxRows && len(buf) < maxBytes {
+			for i, p := range rows[end] {
+				var typ byte
+				var off, n int
+				var err error
+				if buf, off, n, typ, err = appendValue(buf, p); err != nil {
+					s.batchBuf, s.batchOffs, s.batchVals = buf, offs, vals
+					return total, errorOf(StatusInvalidArg, fmt.Sprintf("list %d, parameter %d: %v", end+1, i+1, err))
+				}
+				offs = append(offs, off)
+				vals = append(vals, dbValue{length: uintptr(n), typ: uint32(typ)})
+			}
+			end++
+		}
+		buf = append(buf, 0) // (so a value of no bytes at the end still has an address)
+		s.batchBuf, s.batchOffs, s.batchVals = buf, offs, vals
+		var affected uint64
+		var st int32
+		if width == 0 {
+			st = cStmtRunValues(s.h, nil, uint32(end-start), 0, &affected)
+		} else {
+			// the buffer no longer moves: the values point into it, and both are pinned for the call
+			for i := range vals {
+				if vals[i].typ != typeNull {
+					vals[i].data = unsafe.Pointer(&buf[offs[i]])
+				}
+			}
+			var pin runtime.Pinner
+			pin.Pin(&buf[0])
+			pin.Pin(&vals[0])
+			st = cStmtRunValues(s.h, &vals[0], uint32(end-start), uint32(width), &affected)
+			pin.Unpin()
+			for i := range vals {
+				vals[i].data = nil // (nothing the collector follows is left in the kept batch)
+			}
+		}
+		total += int64(affected)
+		if st < 0 {
+			msg, pos := s.last()
+			return total, newError(st, msg, pos)
+		}
+		start = end
+	}
+	return total, nil
+}
+
+// appendValue appends one parameter's bytes to buf (numbers on an 8-byte boundary) and says
+// where they are and which DB_Type they have. What toValue encodes is the same value.
+func appendValue(buf []byte, p any) (out []byte, off, n int, typ byte, err error) {
+	le := func(buf []byte, u uint64, t byte) ([]byte, int, int, byte, error) {
+		for len(buf)%8 != 0 {
+			buf = append(buf, 0)
+		}
+		off := len(buf)
+		return append(buf, byte(u), byte(u>>8), byte(u>>16), byte(u>>24), byte(u>>32), byte(u>>40), byte(u>>48), byte(u>>56)), off, 8, t, nil
+	}
+	switch x := p.(type) {
+	case nil:
+		return buf, 0, 0, typeNull, nil
+	case bool:
+		b := byte(0)
+		if x {
+			b = 1
+		}
+		return append(buf, b), len(buf), 1, typeBool, nil
+	case int:
+		return le(buf, uint64(int64(x)), typeInt64)
+	case int32:
+		return le(buf, uint64(int64(x)), typeInt64)
+	case int64:
+		return le(buf, uint64(x), typeInt64)
+	case uint64:
+		return le(buf, x, typeUint64)
+	case float64:
+		return le(buf, math.Float64bits(x), typeFloat64)
+	case string:
+		return append(buf, x...), len(buf), len(x), typeString, nil
+	case []byte:
+		return append(buf, x...), len(buf), len(x), typeBytes, nil
+	}
+	// every other type as toValue reads it
+	b, err := toValue(p)
+	if err != nil {
+		return buf, 0, 0, 0, err
+	}
+	if len(b) == 0 {
+		return buf, 0, 0, typeNull, nil
+	}
+	t := b[len(b)-1]
+	if t == typeInt64 || t == typeUint64 || t == typeFloat64 {
+		for len(buf)%8 != 0 {
+			buf = append(buf, 0)
+		}
+	}
+	return append(buf, b[:len(b)-1]...), len(buf), len(b) - 1, t, nil
 }
 
 // Rows runs the statement with params and reads its rows one at a time. The statement is

@@ -1,4 +1,4 @@
-/* edbe — Embedded Database Engine: stable C ABI (ABI 1.10)
+/* edbe — Embedded Database Engine: stable C ABI (ABI 1.11)
  *
  * Every function returns DB_Status; results travel through out-parameters.
  * Non-negative codes are success states, negative codes are errors.
@@ -17,13 +17,15 @@
  *      DB_Stmt or DB_Result, may be used from any thread, by one thread at a time: each call may
  *      come from another thread than the one before. A DB_TYPE_BYTES parameter given as a
  *      statement's document (PUT ? ?) is stored as those bytes, whatever they spell.
+ * 1.11: db_stmt_run_values: a statement run for a batch of typed values, which returns the
+ *      count of the records it wrote and no rows.
  *
  * Threads. A DB may be used by several threads at once, each with its own transactions. A
  * DB_Tx, DB_Stmt or DB_Result is used by one thread at a time; which thread makes a call does
  * not matter (since 1.10; before, it had to be the one that created it). What a call hands
  * back "until the calling thread's next call" is to be copied before the caller moves on.
  */
-#define EDBE_VERSION "0.1.3"
+#define EDBE_VERSION "0.1.4"
 #ifndef EDBE_H
 #define EDBE_H
 
@@ -165,9 +167,10 @@ typedef struct {
 /* Lifecycle */
 void      db_options_init(DB_Options *o);
 DB_Status db_open(const char *path, const DB_Options *options, DB **out_db);   /* path NULL or ":memory:" = in-memory */
+/* DB_ERR_BUSY leaves the handle usable. Free results, finalize statements and end transactions before closing. */
 DB_Status db_close(DB *db);
 uint32_t  db_abi_version(void);                 /* major << 16 | minor */
-const char *db_version(void);                   /* engine version, e.g. "0.1.3" (EDBE_VERSION of the matching header) */
+const char *db_version(void);                   /* engine version, e.g. "0.1.4" (EDBE_VERSION of the matching header) */
 const char *db_errmsg(const DB *db);            /* last error on this handle (any thread); db NULL: why the calling thread's last db_open failed */
 int32_t   db_errpos(const DB *db);              /* byte offset of a syntax error, or -1 */
 /* The last error raised by a call on this transaction (or on a statement or result of it):
@@ -194,14 +197,16 @@ DB_Status db_stats(DB *db, DB_Stats *out);
 uint64_t  db_index_seeks(DB *db, const char *index_name);   /* seeks served by one index since open/reset */
 void      db_stats_reset(DB *db);
 
-/* Key-value (implicit transactions) */
-DB_Status db_get   (DB *db, DB_Slice key, DB_Value *out_value);   /* valid until the calling thread's next call on db */
+/* Key-value (implicit transactions)
+ * db_get, db_insert and db_value_to_json share one output buffer per calling thread.
+ * Copy the result before the thread exits or calls any of the three again on any handle. */
+DB_Status db_get   (DB *db, DB_Slice key, DB_Value *out_value);
 DB_Status db_put   (DB *db, DB_Slice key, DB_Slice value);        /* JSON text, BJSON, or raw bytes */
 DB_Status db_delete(DB *db, DB_Slice key);
 /* Insert with a generated id in the collection's declared kind (CREATE COLLECTION ... ID UUID |
  * ID INTEGER | ID STRING; UUID when the collection does not exist yet). out_key receives the
- * record's id as text ("018f6e2a-...", "42"; the address is "<collection>:<id>"), valid until
- * the next call on db. A collection declared ID STRING refuses (DB_ERR_INVALID_ARG): its ids
+ * record's id as text ("018f6e2a-...", "42"; the address is "<collection>:<id>") in the thread's
+ * output buffer. A collection declared ID STRING refuses (DB_ERR_INVALID_ARG): its ids
  * must be supplied through db_put. Since ABI 1.1; returns the bare id since 1.2. */
 DB_Status db_insert(DB *db, DB_Slice collection, DB_Slice value, DB_Slice *out_key);
 
@@ -228,8 +233,20 @@ DB_Status db_stmt_run     (DB_Stmt *stmt, const DB_Value *values, uint32_t count
  * are bound as they are, an object or an array as a document), and return the rows of every run,
  * in order, as one JSON array, valid until the statement's next call. One call for what a loop of
  * db_bind, db_step and db_stmt_reset does; a run that fails ends the call with its error and the
- * runs before it stand (inside a transaction they are undone with it). Since ABI 1.8. */
+ * runs before it stand (inside a transaction they are undone with it). The statement is left as
+ * after db_stmt_reset, with no value bound, however the call ends. Since ABI 1.8. */
 DB_Status db_stmt_run_many(DB_Stmt *stmt, DB_Slice params_json, DB_Slice *out_json);
+/* The batch for a caller that reads no rows: run the statement once for each of row_count rows
+ * of column_count values (values[row * column_count + column], bound in order from the first
+ * placeholder, the rest NULL, as db_stmt_run binds them; each of db_bind's types as it is: no
+ * JSON text of the batch, and nothing is built to be returned).
+ * *out_affected (may be NULL) is the records the runs wrote: one for an INSERT, a PUT or a DELETE
+ * by key, an UPDATE's or DELETE FROM's own count, summed. A run that fails ends the call with
+ * its error, *out_affected holding the count of the runs before it, which stand (inside a
+ * transaction they are undone with it). The statement is left as after db_stmt_reset, with no
+ * value bound, however the call ends: refused for its arguments too, as db_stmt_run_many is.
+ * Since ABI 1.11. */
+DB_Status db_stmt_run_values(DB_Stmt *stmt, const DB_Value *values, uint32_t row_count, uint32_t column_count, uint64_t *out_affected);
 DB_Status db_stmt_reset   (DB_Stmt *stmt);
 DB_Status db_stmt_finalize(DB_Stmt *stmt);
 /* The label and principal a statement runs as, over its transaction's or handle's: NULL runs it
@@ -270,7 +287,7 @@ DB_Status   db_result_free        (DB_Result *r);
 /* Values */
 DB_Status db_value_copy   (const DB_Value *src, DB_Value *out_owned);
 void      db_value_free   (DB_Value *owned);
-DB_Status db_value_to_json(DB *db, const DB_Value *v, DB_Slice *out_text);  /* text valid until the calling thread's next call */
+DB_Status db_value_to_json(DB *db, const DB_Value *v, DB_Slice *out_text);  /* thread's output buffer, see db_get */
 DB_Status db_json_get     (const DB_Value *doc, const char *path, DB_Value *out);  /* nested field by dot path */
 
 /* Asynchronous jobs: the engine's own worker pool, identical semantics in every binding.
