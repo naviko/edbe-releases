@@ -48,7 +48,7 @@ Download the file for your language and platform from the [releases](../../relea
 ### Node.js / Bun
 
 ```sh
-npm install edbe-node-0.1.4-<platform>.tar.gz
+npm install edbe-node-0.1.5-<platform>.tar.gz
 ```
 
 ```js
@@ -61,7 +61,7 @@ db.query("SELECT name FROM users WHERE city = ?", ["Oslo"]);   // [ { name: "Ada
 ### Python
 
 ```sh
-pip install edbe-python-0.1.4-<platform>.tar.gz
+pip install edbe-python-0.1.5-<platform>.tar.gz
 ```
 
 ```python
@@ -74,8 +74,8 @@ list(db.query("SELECT name FROM users WHERE city = ?", "Oslo"))  # [{'name': 'Ad
 ### .NET
 
 ```sh
-tar xzf edbe-dotnet-0.1.4-<platform>.tar.gz
-dotnet add package Edbe --source edbe-dotnet-0.1.4-<platform>
+tar xzf edbe-dotnet-0.1.5-<platform>.tar.gz
+dotnet add package Edbe --source edbe-dotnet-0.1.5-<platform>
 ```
 
 ```csharp
@@ -88,8 +88,8 @@ db.Query("SELECT name FROM users WHERE city = ?", "Oslo");      // [ { "name": "
 ### C / C++
 
 ```sh
-tar xzf edbe-0.1.4-<platform>.tar.gz
-c++ -std=c++17 app.cpp -Iedbe-0.1.4-<platform> edbe-0.1.4-<platform>/libedbe.a -pthread -o app
+tar xzf edbe-0.1.5-<platform>.tar.gz
+c++ -std=c++17 app.cpp -Iedbe-0.1.5-<platform> edbe-0.1.5-<platform>/libedbe.a -pthread -o app
 ```
 
 ```cpp
@@ -107,7 +107,7 @@ int main() {
 ### Go
 
 ```sh
-go get github.com/naviko/edbe-releases/go@v0.1.4
+go get github.com/naviko/edbe-releases/go@v0.1.5
 ```
 
 ```go
@@ -125,7 +125,7 @@ package loads its embedded shared library. Nothing is compiled from edbe's sourc
 
 ```toml
 [dependencies]
-edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.4" }
+edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.5" }
 ```
 
 ```rust
@@ -139,7 +139,7 @@ db.query("SELECT name FROM users WHERE city = ?", &["Oslo".into()])?;   // [{"na
 ### Odin
 
 ```sh
-tar xzf edbe-odin-0.1.4-<platform>.tar.gz    # the package folder edbe/: put it beside your code
+tar xzf edbe-odin-0.1.5-<platform>.tar.gz    # the package folder edbe/: put it beside your code
 ```
 
 ```odin
@@ -153,11 +153,11 @@ edbe.query(db, "SELECT name FROM users WHERE city = ?", "Oslo")   // [{"name":"A
 ### Elixir / Erlang
 
 ```sh
-tar xzf edbe-elixir-0.1.4-<platform>.tar.gz -C vendor    # a Mix project with the engine compiled (a NIF)
+tar xzf edbe-elixir-0.1.5-<platform>.tar.gz -C vendor    # a Mix project with the engine compiled (a NIF)
 ```
 
 ```elixir
-# mix.exs: {:edbe, path: "vendor/edbe-elixir-0.1.4-<platform>"}
+# mix.exs: {:edbe, path: "vendor/edbe-elixir-0.1.5-<platform>"}
 {:ok, db} = Edbe.open("app.edbe")
 :ok = Edbe.put(db, "users", "ada", %{"name" => "Ada", "city" => "Oslo"})
 Edbe.query(db, "SELECT name FROM users WHERE city = ?", ["Oslo"])   # {:ok, [%{"name" => "Ada"}]}
