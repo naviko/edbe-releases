@@ -1,6 +1,6 @@
 [package]
 name = "edbe"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 description = "edbe: an embedded database (documents, relationships, search, permissions) for Rust"
 license-file = "LICENSE"

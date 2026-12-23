@@ -185,6 +185,7 @@ type Options struct {
 
 // DB is an open database.
 type DB struct {
+	life  sync.RWMutex // shared by calls, exclusive to Close
 	h     unsafe.Pointer
 	mu    sync.Mutex
 	stmts map[*Stmt]struct{} // prepared on the DB: finalized by Close
@@ -355,20 +356,33 @@ func Open(path string, options ...Options) (*DB, error) {
 	return &DB{h: h, logID: logID}, nil
 }
 
-// Close closes the database, and every statement prepared on it. It refuses (StatusBusy)
-// while a transaction is open.
+// enter pins the handle through the native call and any error or result copy.
+// Never wait for Close here: a worker that Close drains can call back into Go.
+func (db *DB) enter() error {
+	if !db.life.TryRLock() {
+		return errorOf(StatusBusy, "the database is closing")
+	}
+	if db.h == nil {
+		db.life.RUnlock()
+		return dbClosed()
+	}
+	return nil
+}
+
+// Close releases idle statements and the database. An active call, transaction
+// or reader returns StatusBusy. The caller can retry once the work has ended.
 func (db *DB) Close() error {
+	if !db.life.TryLock() {
+		return errorOf(StatusBusy, "the database is in use")
+	}
+	defer db.life.Unlock()
 	if db.h == nil {
 		return nil
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	db.mu.Lock()
-	stmts := db.stmts
-	db.stmts = nil
-	db.mu.Unlock()
-	for s := range stmts {
-		s.finalize()
+	if err := db.closeStatements(); err != nil {
+		return err
 	}
 	if st := cClose(db.h); st < 0 {
 		return db.err(st)
@@ -384,11 +398,32 @@ func (db *DB) Close() error {
 	return nil
 }
 
+// A statement can hold its lock across a reader or inside a callback.
+// Close must not wait on either, even when called from the same goroutine.
+func (db *DB) closeStatements() error {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	for s := range db.stmts {
+		if !s.mu.TryLock() {
+			return errorOf(StatusBusy, "a statement is in use")
+		}
+		if s.stepping {
+			s.mu.Unlock()
+			return errorOf(StatusBusy, "a statement is stepping")
+		}
+		s.finalizeLocked()
+		s.mu.Unlock()
+		delete(db.stmts, s)
+	}
+	return nil
+}
+
 // call runs fn on a locked thread with the handle, or says the database is closed.
 func (db *DB) call(fn func(h unsafe.Pointer) int32) error {
-	if db.h == nil {
-		return dbClosed()
+	if err := db.enter(); err != nil {
+		return err
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if st := fn(db.h); st < 0 {
@@ -428,9 +463,10 @@ func QueryAs[T any](q JSONQuerier, sql string, params ...any) ([]T, error) {
 
 // QueryJSON is Query returning the rows as the text of one JSON array.
 func (db *DB) QueryJSON(sql string, params ...any) (json.RawMessage, error) {
-	if db.h == nil {
-		return nil, dbClosed()
+	if err := db.enter(); err != nil {
+		return nil, err
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	s, err := db.prepare(sql)
@@ -455,9 +491,10 @@ func (db *DB) Execute(sql string, params ...any) error {
 // Rows runs one statement and reads its rows one at a time: for a result too large to hold.
 // The goroutine stays on its thread until Close.
 func (db *DB) Rows(sql string, params ...any) (*Rows, error) {
-	if db.h == nil {
-		return nil, dbClosed()
+	if err := db.enter(); err != nil {
+		return nil, err
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	s, err := db.prepare(sql)
 	runtime.UnlockOSThread()
@@ -490,9 +527,10 @@ func (db *DB) Delete(key string) error {
 // GetRaw reads the document stored at key as JSON text, without a statement (and without
 // the id Get adds). found is false when there is none.
 func (db *DB) GetRaw(key string) (value []byte, found bool, err error) {
-	if db.h == nil {
-		return nil, false, dbClosed()
+	if err := db.enter(); err != nil {
+		return nil, false, err
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	k := []byte(key)
@@ -563,9 +601,10 @@ func (db *DB) Label() string { return db.getName(cGetLabel) }
 func (db *DB) Principal() string { return db.getName(cGetPrincipal) }
 
 func (db *DB) getName(fn func(unsafe.Pointer) string) string {
-	if db.h == nil {
+	if err := db.enter(); err != nil {
 		return ""
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	return fn(db.h)
@@ -592,9 +631,6 @@ func (db *DB) BeginAs(write bool, label, principal string) (*Tx, error) {
 }
 
 func (db *DB) begin(write, as bool, label, principal string) (*Tx, error) {
-	if db.h == nil {
-		return nil, dbClosed()
-	}
 	var l, p *byte
 	if as {
 		var err error
@@ -604,6 +640,9 @@ func (db *DB) begin(write, as bool, label, principal string) (*Tx, error) {
 		if p, err = cName(principal); err != nil {
 			return nil, err
 		}
+	}
+	if err := db.enter(); err != nil {
+		return nil, err
 	}
 	runtime.LockOSThread()
 	mode := int32(0)
@@ -621,6 +660,7 @@ func (db *DB) begin(write, as bool, label, principal string) (*Tx, error) {
 	runtime.KeepAlive(p)
 	if st < 0 {
 		err := db.err(st)
+		db.life.RUnlock()
 		runtime.UnlockOSThread()
 		return nil, err
 	}
@@ -633,9 +673,10 @@ func (db *DB) begin(write, as bool, label, principal string) (*Tx, error) {
 
 // Prepare parses a statement once for many runs (Stmt.Query, Exec, RunMany).
 func (db *DB) Prepare(sql string) (*Stmt, error) {
-	if db.h == nil {
-		return nil, dbClosed()
+	if err := db.enter(); err != nil {
+		return nil, err
 	}
+	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	h, err := db.prepare(sql)
@@ -664,8 +705,9 @@ func (db *DB) prepare(sql string) (unsafe.Pointer, error) {
 // Interrupt makes the statement running on the handle, in any transaction, stop with
 // StatusInterrupted. Safe from any goroutine.
 func (db *DB) Interrupt() {
-	if db.h != nil {
+	if db.enter() == nil {
 		cInterrupt(db.h)
+		db.life.RUnlock()
 	}
 }
 
@@ -942,19 +984,19 @@ func (db *DB) SetCommitHook(fn func(txid uint64, changes []Change), deletedDocs 
 		id = commitSeq.Add(1)
 		commits.Store(id, fn)
 	}
-	err := db.call(func(h unsafe.Pointer) int32 { return cSetCommitHook(h, id, flags) })
-	if err != nil {
-		if id != 0 {
-			commits.Delete(id)
+	err := db.call(func(h unsafe.Pointer) int32 {
+		st := cSetCommitHook(h, id, flags)
+		if st >= 0 && id != 0 {
+			db.mu.Lock()
+			db.commitIDs = append(db.commitIDs, id)
+			db.mu.Unlock()
 		}
-		return noPos(err)
+		return st
+	})
+	if err != nil && id != 0 {
+		commits.Delete(id)
 	}
-	if id != 0 {
-		db.mu.Lock()
-		db.commitIDs = append(db.commitIDs, id)
-		db.mu.Unlock()
-	}
-	return nil
+	return noPos(err)
 }
 
 func le32(b []byte) uint32 {
@@ -1346,6 +1388,7 @@ func (tx *Tx) end(fn func(unsafe.Pointer) int32) error {
 	}
 	tx.done = true
 	tx.h = nil
+	tx.db.life.RUnlock()
 	runtime.UnlockOSThread()
 	return err
 }
@@ -1596,6 +1639,8 @@ func (s *Stmt) rows(params []any, own bool) (*Rows, error) {
 
 // Bind binds params to the placeholders in order, from the first.
 func (s *Stmt) Bind(params ...any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.usable(); err != nil {
 		return err
 	}
@@ -1618,6 +1663,8 @@ func (s *Stmt) bind(params []any) error {
 
 // BindName binds a named placeholder (`:name` or `@name` in the text; name without it).
 func (s *Stmt) BindName(name string, value any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.usable(); err != nil {
 		return err
 	}
@@ -1655,6 +1702,12 @@ func (s *Stmt) valueOf(p any, index int) (dbValue, error) {
 
 // Step runs the statement to its next row: true at a row, false at the end or on an error.
 func (s *Stmt) Step() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.step()
+}
+
+func (s *Stmt) step() (bool, error) {
 	if err := s.usable(); err != nil {
 		return false, err
 	}
@@ -1683,6 +1736,12 @@ func (s *Stmt) endStep() {
 
 // Columns are the names of the result's columns, after a Step.
 func (s *Stmt) Columns() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.columns()
+}
+
+func (s *Stmt) columns() []string {
 	if s.h == nil {
 		return nil
 	}
@@ -1700,6 +1759,8 @@ func (s *Stmt) Columns() []string {
 // Column is one column of the current row: nil, bool, int64, uint64, float64, string,
 // []byte, or json.RawMessage for a document or array.
 func (s *Stmt) Column(col int) (any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.usable(); err != nil {
 		return nil, err
 	}
@@ -1712,6 +1773,8 @@ func (s *Stmt) Column(col int) (any, error) {
 
 // ColumnField is a field of a document column of the current row, by dot path ("a.b.0").
 func (s *Stmt) ColumnField(col int, path string) (any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.usable(); err != nil {
 		return nil, err
 	}
@@ -1732,6 +1795,12 @@ func (s *Stmt) ColumnField(col int, path string) (any, error) {
 // RowJSON is the current row as a JSON object, in the engine's memory: valid until the next
 // Step, Reset or Close.
 func (s *Stmt) RowJSON() ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rowJSON()
+}
+
+func (s *Stmt) rowJSON() ([]byte, error) {
 	if err := s.usable(); err != nil {
 		return nil, err
 	}
@@ -1748,6 +1817,12 @@ func (s *Stmt) RowJSON() ([]byte, error) {
 
 // Reset ends the statement's run so it can run again; the bindings are kept.
 func (s *Stmt) Reset() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reset()
+}
+
+func (s *Stmt) reset() error {
 	if s.h == nil {
 		return nil
 	}
@@ -1842,8 +1917,11 @@ func (s *Stmt) usable() error {
 		return txEnded()
 	}
 	if s.h == nil {
-		if s.tx == nil && s.db.h == nil {
-			return dbClosed()
+		if s.tx == nil {
+			if err := s.db.enter(); err != nil {
+				return err
+			}
+			s.db.life.RUnlock()
 		}
 		return errorOf(StatusInvalidArg, "the statement is closed")
 	}
@@ -1879,7 +1957,7 @@ func (r *Rows) Next() bool {
 	if r.done || r.err != nil {
 		return false
 	}
-	ok, err := r.s.Step()
+	ok, err := r.s.step()
 	if !ok {
 		r.done, r.err = true, err
 	}
@@ -1890,17 +1968,17 @@ func (r *Rows) Next() bool {
 func (r *Rows) Err() error { return r.err }
 
 // Columns are the names of the result's columns, after Next.
-func (r *Rows) Columns() []string { return r.s.Columns() }
+func (r *Rows) Columns() []string { return r.s.columns() }
 
 // JSON is the current row as a JSON object (a copy).
 func (r *Rows) JSON() (json.RawMessage, error) {
-	b, err := r.s.RowJSON()
+	b, err := r.s.rowJSON()
 	return copyJSON(b), err
 }
 
 // Map is the current row decoded as Query decodes rows.
 func (r *Rows) Map() (map[string]any, error) {
-	b, err := r.s.RowJSON()
+	b, err := r.s.rowJSON()
 	if err != nil {
 		return nil, err
 	}
@@ -1934,7 +2012,7 @@ func (r *Rows) Close() error {
 		s.finalize()
 		return nil
 	}
-	err := s.Reset()
+	err := s.reset()
 	s.mu.Unlock()
 	return err
 }
@@ -1953,9 +2031,10 @@ func (db *DB) err(st int32) error { msg, pos := db.last(); return newError(st, m
 func (tx *Tx) err(st int32) error { msg, pos := tx.last(); return newError(st, msg, pos) }
 
 func (db *DB) run(sql string, params []any) ([]map[string]any, error) {
-	if db.h == nil {
-		return nil, dbClosed()
+	if err := db.enter(); err != nil {
+		return nil, err
 	}
+	defer db.life.RUnlock()
 	s, err := db.prepare(sql)
 	if err != nil {
 		return nil, err
