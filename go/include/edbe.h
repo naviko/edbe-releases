@@ -1,4 +1,4 @@
-/* edbe — Embedded Database Engine: stable C ABI (ABI 1.11)
+/* edbe — Embedded Database Engine: stable C ABI (ABI 1.12)
  *
  * Every function returns DB_Status; results travel through out-parameters.
  * Non-negative codes are success states, negative codes are errors.
@@ -19,13 +19,17 @@
  *      statement's document (PUT ? ?) is stored as those bytes, whatever they spell.
  * 1.11: db_stmt_run_values: a statement run for a batch of typed values, which returns the
  *      count of the records it wrote and no rows.
+ * 1.12: DB_Options.encryption_key: the key encrypt(), decrypt() and fields declared ENCRYPTED
+ *      work with. db_stmt_row: a row's values and names in one call. A batch that writes
+ *      (db_stmt_run_values, db_stmt_run_many) on a statement of a handle is one transaction,
+ *      and db_stmt_batch_begin / db_stmt_batch_end make one of a batch run a piece at a time.
  *
  * Threads. A DB may be used by several threads at once, each with its own transactions. A
  * DB_Tx, DB_Stmt or DB_Result is used by one thread at a time; which thread makes a call does
  * not matter (since 1.10; before, it had to be the one that created it). What a call hands
  * back "until the calling thread's next call" is to be copied before the caller moves on.
  */
-#define EDBE_VERSION "0.1.8"
+#define EDBE_VERSION "0.1.9"
 #ifndef EDBE_H
 #define EDBE_H
 
@@ -142,6 +146,15 @@ typedef struct {
     uint8_t       mode;               /* DB_Mode; db_options_init sets DB_MODE_DEFAULT. Unless DB_MODE_CUSTOM it overrides
                                          durability and wal. */
     uint8_t       _pad4[7];
+    /* ABI 1.12 */
+    const void   *encryption_key;     /* the key that encrypt(), decrypt() and ENCRYPTED fields use; NULL: none. Any
+                                         bytes, at most 4096 (32 random ones are a good key: nothing makes a short
+                                         password slow to guess). db_open reads it and keeps no copy of these bytes;
+                                         the key is never written to the file, its log or its journal. Without it
+                                         everything else reads and writes as always, an encrypted value is read as
+                                         its stored text, and encrypting is refused (DB_ERR_INVALID_ARG); a value
+                                         another key encrypted is refused with DB_ERR_DENIED. */
+    uint64_t      encryption_key_len;
 } DB_Options;
 
 typedef struct {
@@ -170,7 +183,7 @@ DB_Status db_open(const char *path, const DB_Options *options, DB **out_db);   /
 /* DB_ERR_BUSY leaves the handle usable. Free results, finalize statements and end transactions before closing. */
 DB_Status db_close(DB *db);
 uint32_t  db_abi_version(void);                 /* major << 16 | minor */
-const char *db_version(void);                   /* engine version, e.g. "0.1.8" (EDBE_VERSION of the matching header) */
+const char *db_version(void);                   /* engine version, e.g. "0.1.9" (EDBE_VERSION of the matching header) */
 const char *db_errmsg(const DB *db);            /* last error on this handle (any thread); db NULL: why the calling thread's last db_open failed */
 int32_t   db_errpos(const DB *db);              /* byte offset of a syntax error, or -1 */
 /* The last error raised by a call on this transaction (or on a statement or result of it):
@@ -198,8 +211,8 @@ uint64_t  db_index_seeks(DB *db, const char *index_name);   /* seeks served by o
 void      db_stats_reset(DB *db);
 
 /* Key-value (implicit transactions)
- * db_get, db_insert and db_value_to_json share one output buffer per calling thread.
- * Copy the result before the thread exits or calls any of the three again on any handle. */
+ * db_get, db_insert, db_value_to_json and db_check share one output buffer per calling thread.
+ * Copy the result before the thread exits or calls any of the four again on any handle. */
 DB_Status db_get   (DB *db, DB_Slice key, DB_Value *out_value);
 DB_Status db_put   (DB *db, DB_Slice key, DB_Slice value);        /* JSON text, BJSON, or raw bytes */
 DB_Status db_delete(DB *db, DB_Slice key);
@@ -228,25 +241,45 @@ DB_Status db_stmt_rows_json(DB_Stmt *stmt, DB_Slice *out_json);
  * stay NULL), run to the end and return every row as one JSON array, valid until the statement's
  * next call. Since ABI 1.8. */
 DB_Status db_stmt_run     (DB_Stmt *stmt, const DB_Value *values, uint32_t count, DB_Slice *out_json);
+/* A row in one call, for a caller that pays for each call into the engine: with step not 0 the
+ * statement is stepped first (db_step), and that status returned when it is not DB_ROW.
+ * *out_count (may be NULL) is the row's column count. When the row has at most `room` columns,
+ * values[i] and names[i] (either array may be NULL) are column i as db_result_value and
+ * db_result_column_name give them, valid as long as the row is; with more columns nothing is
+ * written: make room and call again with step 0. Since ABI 1.12. */
+DB_Status db_stmt_row     (DB_Stmt *stmt, int step, DB_Value *values, const char **names, uint32_t room, uint32_t *out_count);
 /* Run the statement once for each list of parameter values in params_json, the text of a JSON
  * array of arrays ([[1,{"name":"Ann"}],[2,{"name":"Bob"}]]: a number, text, true, false and null
  * are bound as they are, an object or an array as a document), and return the rows of every run,
  * in order, as one JSON array, valid until the statement's next call. One call for what a loop of
- * db_bind, db_step and db_stmt_reset does; a run that fails ends the call with its error and the
- * runs before it stand (inside a transaction they are undone with it). The statement is left as
- * after db_stmt_reset, with no value bound, however the call ends. Since ABI 1.8. */
+ * db_bind, db_step and db_stmt_reset does. A batch that writes, on a statement prepared on the
+ * handle, is one transaction, committed once: a run that fails ends the call with its error and
+ * nothing of the batch is kept. On a statement of a transaction, or under the handle's BEGIN,
+ * the runs before the failing one stay in that transaction. The statement is left as after
+ * db_stmt_reset, with no value bound, however the call ends. Since ABI 1.8; one transaction
+ * since 1.12. */
 DB_Status db_stmt_run_many(DB_Stmt *stmt, DB_Slice params_json, DB_Slice *out_json);
 /* The batch for a caller that reads no rows: run the statement once for each of row_count rows
  * of column_count values (values[row * column_count + column], bound in order from the first
  * placeholder, the rest NULL, as db_stmt_run binds them; each of db_bind's types as it is: no
  * JSON text of the batch, and nothing is built to be returned).
  * *out_affected (may be NULL) is the records the runs wrote: one for an INSERT, a PUT or a DELETE
- * by key, an UPDATE's or DELETE FROM's own count, summed. A run that fails ends the call with
- * its error, *out_affected holding the count of the runs before it, which stand (inside a
- * transaction they are undone with it). The statement is left as after db_stmt_reset, with no
- * value bound, however the call ends: refused for its arguments too, as db_stmt_run_many is.
- * Since ABI 1.11. */
+ * by key, an UPDATE's or DELETE FROM's own count, summed. The batch is one transaction as
+ * db_stmt_run_many's is: a run that fails ends the call with its error, nothing of the batch
+ * kept and *out_affected 0; on a statement of a transaction, or under the handle's BEGIN, the
+ * runs before the failing one stay in it and *out_affected is their count. The statement is
+ * left as after db_stmt_reset, with no value bound, however the call ends: refused for its
+ * arguments too, as db_stmt_run_many is. Since ABI 1.11; one transaction since 1.12. */
 DB_Status db_stmt_run_values(DB_Stmt *stmt, const DB_Value *values, uint32_t row_count, uint32_t column_count, uint64_t *out_affected);
+/* A batch the caller runs a piece at a time: values that no batch call carries with rows
+ * returned (bytes), or more runs than the caller hands over in one call. From
+ * db_stmt_batch_begin to db_stmt_batch_end every run of the statement (db_step, db_stmt_run,
+ * a batch call) is part of one transaction, where one batch call's runs would be: a statement
+ * that writes, prepared on a handle with no BEGIN open. Elsewhere the two calls change
+ * nothing. db_stmt_batch_end resets the statement and commits, or with keep 0 rolls back; a
+ * statement finalized inside a batch keeps nothing of it. Since ABI 1.12. */
+DB_Status db_stmt_batch_begin(DB_Stmt *stmt);
+DB_Status db_stmt_batch_end  (DB_Stmt *stmt, int keep);
 DB_Status db_stmt_reset   (DB_Stmt *stmt);
 DB_Status db_stmt_finalize(DB_Stmt *stmt);
 /* The label and principal a statement runs as, over its transaction's or handle's: NULL runs it
@@ -305,8 +338,10 @@ DB_Status db_pool_stats(DB *db, DB_Pool_Stats *out);
 
 /* Maintenance */
 DB_Status db_analyze(DB *db);
-DB_Status db_check  (DB *db, DB_Slice *out_report);     /* JSON report; DB_ERR_CORRUPT if problems were found */
-DB_Status db_compact(DB *db, const char *dest_path);
+DB_Status db_check  (DB *db, DB_Slice *out_report);     /* JSON report, in the thread's output buffer (see db_get);
+                                                           DB_ERR_CORRUPT if problems were found */
+DB_Status db_compact(DB *db, const char *dest_path);    /* the records into a new file: DB_ERR_EXISTS when dest_path is there
+                                                           already; a copy that fails leaves no file */
 DB_Status db_checkpoint(DB *db);                        /* WAL mode: write every logged page into the file and empty the log
                                                            (emptied only once no reader holds a snapshot). Since ABI 1.3. */
 

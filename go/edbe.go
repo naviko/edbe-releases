@@ -19,14 +19,12 @@
 package edbe
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -158,7 +156,11 @@ type Options struct {
 	WAL bool
 	// WALCheckpointBytes is the log length that triggers a checkpoint; 0 = 16 MB.
 	WALCheckpointBytes uint64
-	ReadOnly           bool
+	// EncryptionKey is the key encrypt(), decrypt() and fields declared ENCRYPTED work with:
+	// any bytes, 32 random ones are a good key. It is read by Open and never written to the
+	// file.
+	EncryptionKey []byte
+	ReadOnly      bool
 	// NoCreate refuses to open a file that is not there.
 	NoCreate bool
 	// Exclusive refuses other processes.
@@ -189,12 +191,21 @@ type DB struct {
 	h     unsafe.Pointer
 	mu    sync.Mutex
 	stmts map[*Stmt]struct{} // prepared on the DB: finalized by Close
-	// db_insert's and db_check's outputs belong to the handle until its next call, and
-	// db_journal_read's until its next journal call: each call and its copy are one section
-	bufMu, journalMu sync.Mutex
-	logID            uintptr
-	commitIDs        []uintptr // every hook set: a commit under way may still call an earlier one
+	// db_journal_read's output belongs to the handle until its next journal call: the call
+	// and its copy are one section
+	journalMu sync.Mutex
+	logID     uintptr
+	commitIDs []uintptr // every hook set: a commit under way may still call an earlier one
+	// The statements of Query, Execute, Put, Get and Insert, idle under their text between
+	// calls (take, give): prepared and finalized for each call, a read of one row took 6.3 µs
+	// where a prepared statement's takes 3.7. A text that goroutines run at once has one each.
+	keptMu sync.Mutex
+	kept   map[string][]*Stmt
+	keptN  int
 }
+
+// keptStatements is how many idle statements a DB keeps, and keptInTx a transaction.
+const keptStatements, keptInTx = 64, 8
 
 // Tx is a transaction, from Begin or BeginAs.
 type Tx struct {
@@ -204,6 +215,7 @@ type Tx struct {
 	write            bool
 	label, principal string
 	stmts            []*Stmt // prepared on the transaction: finalized when it ends
+	kept             []*Stmt // those of Query, Execute, Put and Get, idle between calls (take, give)
 }
 
 // Stmt is a prepared statement, from Prepare. One from DB.Prepare may be used from any
@@ -213,13 +225,25 @@ type Stmt struct {
 	mu       sync.Mutex
 	h        unsafe.Pointer
 	db       *DB
-	tx       *Tx // nil for a statement of the DB
+	tx       *Tx    // nil for a statement of the DB
+	sql      string // its text, for one the DB or the transaction keeps between calls
+	one      bool   // its text begins with INSERT, UPDATE, DELETE or PUT: a run answers with one row
 	pin      runtime.Pinner
 	stepping bool // a DB statement between its first Step and its end holds its thread
-	// ExecMany's batch, kept between calls: every value's bytes in one buffer, one DB_Value each
+	// a run's values (start), kept between runs: their bytes in one buffer, and where each is
+	bindBuf  []byte
+	bindVals []boundValue
+	// ExecMany's batch, kept between calls: every value's bytes in one buffer, and where each is
 	batchBuf  []byte
-	batchVals []dbValue
-	batchOffs []int
+	batchVals []boundValue
+	// the row the statement is at (read, in row.go): its columns' values and names where the
+	// engine holds them, valid until the next step, and their shape
+	n     int
+	vals  []dbValue
+	names []unsafe.Pointer
+	cols  *columns
+	seen  []*columns // every shape met, kept between runs
+	dec   decoder    // reads the row's nested objects and arrays
 }
 
 // Key is a record address ("users:ada") bound as a key value: what GET, PUT, DELETE and LINK
@@ -343,6 +367,13 @@ func Open(path string, options ...Options) (*DB, error) {
 		logs.Store(logID, opt.Log)
 		cSetLog(&o, logID)
 	}
+	if len(opt.EncryptionKey) > 0 {
+		var pin runtime.Pinner
+		pin.Pin(&opt.EncryptionKey[0])
+		defer pin.Unpin()
+		o.encryptionKey = unsafe.Pointer(&opt.EncryptionKey[0])
+		o.encryptionKeyLen = uint64(len(opt.EncryptionKey))
+	}
 	p := cstr(path)
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -384,6 +415,12 @@ func (db *DB) Close() error {
 	if err := db.closeStatements(); err != nil {
 		return err
 	}
+	for _, list := range db.kept { // (no call is under way: every kept statement is here)
+		for _, s := range list {
+			cStmtFinalize(s.h)
+		}
+	}
+	db.kept, db.keptN = nil, 0
 	if st := cClose(db.h); st < 0 {
 		return db.err(st)
 	}
@@ -432,33 +469,60 @@ func (db *DB) call(fn func(h unsafe.Pointer) int32) error {
 	return nil
 }
 
-// Query runs one statement, `?` bound to params in order, and returns its rows.
+// Query runs one statement, `?` bound to params in order, and returns its rows: each a map of
+// its columns, a value as what the record holds. A whole number is an int64 (a uint64 past its
+// range), a number with a fraction a float64, then bool, string, []byte and nil, and an
+// object or an array the map[string]any or []any encoding/json makes of it. The id column is
+// the record's own id: an int64 in an ID INTEGER collection, a string otherwise.
 func (db *DB) Query(sql string, params ...any) ([]map[string]any, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	return db.run(sql, params)
+	return QueryAs[map[string]any](db, sql, params...)
 }
 
-// JSONQuerier is the query operation QueryAs uses. Both *DB and *Tx implement it.
-type JSONQuerier interface {
-	QueryJSON(sql string, params ...any) (json.RawMessage, error)
+// ColumnError says that a column's value does not fit the Go type a row was read into:
+// text for a number, 1.5 for an int, a number past the type's range.
+type ColumnError struct {
+	Column string // the column's name
+	Holds  string // what it holds: "text", "1.5", "an object", ...
+	Type   string // the Go type the value was to go into
+	Err    error  // why, when encoding/json or the type's own unmarshaler refused it
 }
 
-// QueryAs decodes the result directly into a slice of T using encoding/json.
-// For a struct, match the selected columns with field names or json tags.
-// An empty result gives an empty slice. A query or decoding error gives a nil slice.
-func QueryAs[T any](q JSONQuerier, sql string, params ...any) ([]T, error) {
-	text, err := q.QueryJSON(sql, params...)
-	if err != nil {
-		return nil, err
+func (e *ColumnError) Error() string {
+	msg := "edbe: column " + e.Column + " holds " + e.Holds + ", which does not fit " + e.Type
+	if e.Err != nil {
+		msg += ": " + e.Err.Error()
 	}
-	rows := []T{}
-	if len(text) > 0 {
-		if err := json.Unmarshal(text, &rows); err != nil {
-			return nil, err
-		}
-	}
-	return rows, nil
+	return msg
+}
+
+func (e *ColumnError) Unwrap() error { return e.Err }
+
+// Querier is what QueryAs runs a statement on: a *DB or a *Tx.
+type Querier interface {
+	each(sql string, params []any, row func(*Stmt) error) error
+}
+
+// QueryAs runs one statement on a *DB or *Tx and returns its rows, each as a T:
+//
+//   - a struct, or a pointer to one, is filled by column name. A column goes to the exported
+//     field of its name, else of its name whatever the case of the letters; a field's name is
+//     its json tag's, when it has one, and json:"-" keeps a field out, as for encoding/json.
+//     Embedded structs count as encoding/json counts them.
+//   - map[string]any is the row as Query returns it.
+//   - any other T (string, int64, float64, bool, []byte, time.Time, ...) is the row's first
+//     column.
+//
+// A column with no field is skipped. A column that is NULL, or that the row does not have,
+// leaves the field as it is in a new T: zero, or nil for a pointer. A value that does not fit
+// the field's type is a *ColumnError: a whole number (3, or 3.0) goes into every integer type
+// that holds it and into the floats, a number with a fraction into the floats only. A nested object or
+// array is decoded by encoding/json into the field's own type; text goes into a time.Time
+// when it is RFC 3339; a pointer field gets a new value; a type with UnmarshalJSON or
+// UnmarshalText gets the value through it.
+//
+// An empty result is an empty slice. On an error the slice is nil.
+func QueryAs[T any](q Querier, sql string, params ...any) ([]T, error) {
+	return rowsAs[T](func(row func(*Stmt) error) error { return q.each(sql, params, row) })
 }
 
 // QueryJSON is Query returning the rows as the text of one JSON array.
@@ -469,12 +533,12 @@ func (db *DB) QueryJSON(sql string, params ...any) (json.RawMessage, error) {
 	defer db.life.RUnlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	s, err := db.prepare(sql)
+	s, err := db.take(sql)
 	if err != nil {
 		return nil, err
 	}
-	defer cStmtFinalize(s)
-	text, err := runStmt(s, params, db.last)
+	defer db.give(s)
+	text, err := s.runJSON(params)
 	return copyJSON(text), err
 }
 
@@ -484,8 +548,7 @@ func (db *DB) Execute(sql string, params ...any) error {
 		q := cstr(sql)
 		return db.call(func(h unsafe.Pointer) int32 { return cExecute(h, &q[0]) })
 	}
-	_, err := db.Query(sql, params...)
-	return err
+	return db.each(sql, params, nil)
 }
 
 // Rows runs one statement and reads its rows one at a time: for a result too large to hold.
@@ -509,8 +572,7 @@ func (db *DB) Rows(sql string, params ...any) (*Rows, error) {
 // encoding/json encodes, or JSON text as a string, []byte or json.RawMessage; text or bytes
 // that are not JSON are stored as a bytes value.
 func (db *DB) Put(key string, doc any) error {
-	_, err := db.Query("PUT ? ?", key, putDoc(doc))
-	return noPos(err)
+	return noPos(db.each("PUT ? ?", []any{key, putDoc(doc)}, nil))
 }
 
 // Get reads the record at key, with its id; nil when there is none.
@@ -574,8 +636,6 @@ func (db *DB) InsertRaw(collection string, doc []byte) (string, error) {
 	c := []byte(collection)
 	var out dbSlice
 	var id string
-	db.bufMu.Lock()
-	defer db.bufMu.Unlock()
 	err := db.call(func(h unsafe.Pointer) int32 {
 		st := cInsert(h, sliceOf(c), sliceOf(doc), &out)
 		id = string(bytesOf(out))
@@ -683,7 +743,7 @@ func (db *DB) Prepare(sql string) (*Stmt, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Stmt{h: h, db: db}
+	s := &Stmt{h: h, db: db, one: writesOne(sql)}
 	db.mu.Lock()
 	if db.stmts == nil {
 		db.stmts = map[*Stmt]struct{}{}
@@ -700,6 +760,55 @@ func (db *DB) prepare(sql string) (unsafe.Pointer, error) {
 		return nil, db.err(st)
 	}
 	return h, nil
+}
+
+// take is a statement for one run of sql: one the DB kept from an earlier call, else a new
+// one. give hands it back.
+func (db *DB) take(sql string) (*Stmt, error) {
+	db.keptMu.Lock()
+	if list := db.kept[sql]; len(list) > 0 {
+		s := list[len(list)-1]
+		db.kept[sql] = list[:len(list)-1]
+		db.keptN--
+		db.keptMu.Unlock()
+		return s, nil
+	}
+	db.keptMu.Unlock()
+	h, err := db.prepare(sql)
+	if err != nil {
+		return nil, err
+	}
+	return &Stmt{h: h, db: db, sql: sql, one: writesOne(sql)}, nil
+}
+
+// give keeps a statement from take for the next call with its text. When the DB keeps as many
+// as it may, one of another text, whichever the map names first, makes room.
+func (db *DB) give(s *Stmt) {
+	var drop *Stmt
+	db.keptMu.Lock()
+	if db.kept == nil {
+		db.kept = map[string][]*Stmt{}
+	}
+	if db.keptN >= keptStatements {
+		for sql, list := range db.kept {
+			if n := len(list); n > 1 {
+				drop, db.kept[sql] = list[n-1], list[:n-1]
+			} else if n == 1 {
+				drop = list[0]
+				delete(db.kept, sql)
+			} else {
+				continue
+			}
+			db.keptN--
+			break
+		}
+	}
+	db.kept[s.sql] = append(db.kept[s.sql], s)
+	db.keptN++
+	db.keptMu.Unlock()
+	if drop != nil {
+		cStmtFinalize(drop.h)
+	}
 }
 
 // Interrupt makes the statement running on the handle, in any transaction, stop with
@@ -755,8 +864,6 @@ func (db *DB) Analyze() error { return db.call(cAnalyze) }
 // the report together with a StatusCorrupt error.
 func (db *DB) Check() (json.RawMessage, error) {
 	var report json.RawMessage
-	db.bufMu.Lock()
-	defer db.bufMu.Unlock()
 	err := db.call(func(h unsafe.Pointer) int32 {
 		var out dbSlice
 		st := cCheck(h, &out)
@@ -1150,10 +1257,7 @@ func (db *DB) Cancel(job uint64) error {
 
 // Query runs one statement in the transaction.
 func (tx *Tx) Query(sql string, params ...any) ([]map[string]any, error) {
-	if tx.done {
-		return nil, txEnded()
-	}
-	return tx.run(sql, params)
+	return QueryAs[map[string]any](tx, sql, params...)
 }
 
 // QueryJSON is Query returning the rows as the text of one JSON array.
@@ -1161,12 +1265,12 @@ func (tx *Tx) QueryJSON(sql string, params ...any) (json.RawMessage, error) {
 	if tx.done {
 		return nil, txEnded()
 	}
-	s, err := tx.prepare(sql)
+	s, err := tx.take(sql)
 	if err != nil {
 		return nil, err
 	}
-	defer cStmtFinalize(s)
-	text, err := runStmt(s, params, tx.last)
+	defer tx.give(s)
+	text, err := s.runJSON(params)
 	return copyJSON(text), err
 }
 
@@ -1182,8 +1286,7 @@ func (tx *Tx) Execute(sql string, params ...any) error {
 		}
 		return nil
 	}
-	_, err := tx.run(sql, params)
-	return err
+	return tx.each(sql, params, nil)
 }
 
 // Rows runs one statement in the transaction and reads its rows one at a time.
@@ -1201,8 +1304,7 @@ func (tx *Tx) Rows(sql string, params ...any) (*Rows, error) {
 
 // Put, Get, Delete, GetRaw, PutRaw, Insert and InsertRaw as on DB, in the transaction.
 func (tx *Tx) Put(key string, doc any) error {
-	_, err := tx.Query("PUT ? ?", key, putDoc(doc))
-	return noPos(err)
+	return noPos(tx.each("PUT ? ?", []any{key, putDoc(doc)}, nil))
 }
 
 func (tx *Tx) Get(key string) (map[string]any, error) { return first(tx.Query("GET ?", key)) }
@@ -1353,7 +1455,7 @@ func (tx *Tx) Prepare(sql string) (*Stmt, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Stmt{h: h, db: tx.db, tx: tx}
+	s := &Stmt{h: h, db: tx.db, tx: tx, one: writesOne(sql)}
 	tx.stmts = append(tx.stmts, s)
 	return s, nil
 }
@@ -1365,6 +1467,37 @@ func (tx *Tx) prepare(sql string) (unsafe.Pointer, error) {
 		return nil, tx.err(st)
 	}
 	return h, nil
+}
+
+// take is a statement for one run of sql in the transaction: the one kept from an earlier
+// call, else a new one (ten inserts of one text prepared and finalized ten statements, a
+// quarter of the transaction's time). It is out of the list while it runs; give puts it back.
+func (tx *Tx) take(sql string) (*Stmt, error) {
+	for i, s := range tx.kept {
+		if s.sql == sql {
+			last := len(tx.kept) - 1
+			tx.kept[i], tx.kept[last] = tx.kept[last], nil
+			tx.kept = tx.kept[:last]
+			return s, nil
+		}
+	}
+	h, err := tx.prepare(sql)
+	if err != nil {
+		return nil, err
+	}
+	return &Stmt{h: h, db: tx.db, tx: tx, sql: sql, one: writesOne(sql)}, nil
+}
+
+func (tx *Tx) give(s *Stmt) {
+	switch {
+	case tx.done:
+		cStmtFinalize(s.h)
+	case len(tx.kept) == keptInTx:
+		cStmtFinalize(tx.kept[0].h)
+		tx.kept[0] = s
+	default:
+		tx.kept = append(tx.kept, s)
+	}
 }
 
 // Commit makes the transaction's writes durable and ends it.
@@ -1380,7 +1513,10 @@ func (tx *Tx) end(fn func(unsafe.Pointer) int32) error {
 	for _, s := range tx.stmts {
 		s.finalize()
 	}
-	tx.stmts = nil
+	for _, s := range tx.kept {
+		cStmtFinalize(s.h)
+	}
+	tx.stmts, tx.kept = nil, nil
 	st := fn(tx.h)
 	var err error
 	if st < 0 {
@@ -1396,13 +1532,14 @@ func (tx *Tx) end(fn func(unsafe.Pointer) int32) error {
 // ---------------------------------------------------------------------------
 // Statements
 
-// Query runs the statement once with params and returns its rows.
+// Query runs the statement once with params and returns its rows, as DB.Query returns them.
 func (s *Stmt) Query(params ...any) ([]map[string]any, error) {
-	text, err := s.QueryJSON(params...)
-	if err != nil {
-		return nil, err
-	}
-	return decodeRows(text)
+	return StmtAs[map[string]any](s, params...)
+}
+
+// StmtAs is QueryAs for a prepared statement: one run with params, its rows each as a T.
+func StmtAs[T any](s *Stmt, params ...any) ([]T, error) {
+	return rowsAs[T](func(row func(*Stmt) error) error { return s.query(params, row) })
 }
 
 // QueryJSON is Query returning the rows as the text of one JSON array.
@@ -1416,7 +1553,7 @@ func (s *Stmt) QueryJSON(params ...any) (json.RawMessage, error) {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 	}
-	text, err := runStmt(s.h, params, s.last)
+	text, err := s.runJSON(params)
 	return copyJSON(text), err
 }
 
@@ -1433,20 +1570,19 @@ func (s *Stmt) RunJSON(params ...any) ([]byte, error) {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 	}
-	return runStmt(s.h, params, s.last)
+	return s.runJSON(params)
 }
 
 // Exec runs the statement once with params and discards its rows.
-func (s *Stmt) Exec(params ...any) error {
-	_, err := s.RunJSON(params...)
-	return err
-}
+func (s *Stmt) Exec(params ...any) error { return s.query(params, nil) }
 
 // RunMany runs the statement once for each list of parameters, in one call into the engine,
 // and returns the rows of every run in order. Each list holds one value per placeholder; the
 // lists are sent as JSON, so a value is what encoding/json makes of it (an object or array is
-// bound as a document). A run that fails ends the call: on a DB the runs before it are
-// committed, each by itself; in a transaction they are undone with it.
+// bound as a document), and the rows come back as JSON too: a number without a fraction is
+// an int64 whatever it was stored as, and bytes are hexadecimal text. A batch that writes is
+// one transaction on a DB, committed once: a run that fails ends the call with its error and
+// nothing of the batch is kept. In a transaction the runs before the failing one stay in it.
 func (s *Stmt) RunMany(rows [][]any) ([]map[string]any, error) {
 	if rows == nil {
 		rows = [][]any{}
@@ -1481,71 +1617,57 @@ func (s *Stmt) RunMany(rows [][]any) ([]map[string]any, error) {
 // document, through encoding/json). With `INSERT INTO c (a, b) VALUES (?, ?)` a record is
 // written from its fields alone.
 //
-// Every list holds at most one value per placeholder. A run that fails ends the call, which
-// then returns the count of the runs before it with the error: on a DB those are committed,
-// each by itself; in a transaction they are undone with it.
+// Every list holds at most one value per placeholder; what a shorter list leaves out is NULL.
+// On a DB the batch is one transaction, committed once (2,000 inserts in fast mode: 2 ms, 18
+// when each run committed by itself): a run that fails ends the call with its error, nothing of the
+// batch is kept and the count is 0. In a transaction the runs before the failing one stay in
+// it, and the count is theirs.
 func (s *Stmt) ExecMany(rows [][]any) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.usable(); err != nil {
 		return 0, err
 	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
 	if s.tx == nil {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 	}
-	const maxRows, maxBytes = 8192, 4 << 20
-	var total int64
-	for start := 0; start < len(rows); {
-		// one batch: lists of one width, their values' bytes end to end in one buffer
-		buf, offs := s.batchBuf[:0], s.batchOffs[:0]
-		vals := s.batchVals[:0]
-		width := len(rows[start])
-		end := start
-		for end < len(rows) && len(rows[end]) == width && end-start < maxRows && len(buf) < maxBytes {
-			for i, p := range rows[end] {
-				var typ byte
-				var off, n int
-				var err error
-				if buf, off, n, typ, err = appendValue(buf, p); err != nil {
-					s.batchBuf, s.batchOffs, s.batchVals = buf, offs, vals
-					return total, errorOf(StatusInvalidArg, fmt.Sprintf("list %d, parameter %d: %v", end+1, i+1, err))
-				}
-				offs = append(offs, off)
-				vals = append(vals, dbValue{length: uintptr(n), typ: uint32(typ)})
-			}
-			end++
-		}
-		buf = append(buf, 0) // (so a value of no bytes at the end still has an address)
-		s.batchBuf, s.batchOffs, s.batchVals = buf, offs, vals
-		var affected uint64
-		var st int32
-		if width == 0 {
-			st = cStmtRunValues(s.h, nil, uint32(end-start), 0, &affected)
-		} else {
-			// the buffer no longer moves: the values point into it, and both are pinned for the call
-			for i := range vals {
-				if vals[i].typ != typeNull {
-					vals[i].data = unsafe.Pointer(&buf[offs[i]])
-				}
-			}
-			var pin runtime.Pinner
-			pin.Pin(&buf[0])
-			pin.Pin(&vals[0])
-			st = cStmtRunValues(s.h, &vals[0], uint32(end-start), uint32(width), &affected)
-			pin.Unpin()
-			for i := range vals {
-				vals[i].data = nil // (nothing the collector follows is left in the kept batch)
-			}
-		}
-		total += int64(affected)
-		if st < 0 {
-			msg, pos := s.last()
-			return total, newError(st, msg, pos)
-		}
-		start = end
+	// the batch is one call, so that it is one transaction: lists as wide as the widest, their
+	// values' bytes end to end in one buffer
+	width := 0
+	for _, row := range rows {
+		width = max(width, len(row))
 	}
-	return total, nil
+	buf, vals := s.batchBuf[:0], s.batchVals[:0]
+	if n := len(rows) * width; cap(vals) < n {
+		vals = make([]boundValue, 0, n)
+	}
+	for r, row := range rows {
+		for i := 0; i < width; i++ {
+			var p any
+			if i < len(row) {
+				p = row[i]
+			}
+			var err error
+			if buf, vals, err = appendBound(buf, vals, p); err != nil {
+				return 0, errorOf(StatusInvalidArg, fmt.Sprintf("list %d, parameter %d: %v", r+1, i+1, err))
+			}
+		}
+	}
+	if buf = locate(buf, vals); cap(buf) <= 1<<20 && cap(vals) <= 1<<15 {
+		s.batchBuf, s.batchVals = buf, vals // (the room of a large batch is not kept: 1 MB each at most)
+	}
+	var affected uint64
+	st := cStmtRunValues(s.h, vals, uint32(len(rows)), uint32(width), &affected)
+	runtime.KeepAlive(buf)
+	if st < 0 {
+		msg, pos := s.last()
+		return int64(affected), newError(st, msg, pos)
+	}
+	return int64(affected), nil
 }
 
 // appendValue appends one parameter's bytes to buf (numbers on an 8-byte boundary) and says
@@ -1581,6 +1703,12 @@ func appendValue(buf []byte, p any) (out []byte, off, n int, typ byte, err error
 		return append(buf, x...), len(buf), len(x), typeString, nil
 	case []byte:
 		return append(buf, x...), len(buf), len(x), typeBytes, nil
+	case Key:
+		return append(buf, x...), len(buf), len(x), typeKey, nil
+	case rawDoc:
+		return append(buf, x...), len(buf), len(x), typeJSON, nil
+	case json.RawMessage:
+		return append(buf, x...), len(buf), len(x), typeJSON, nil
 	}
 	// every other type as toValue reads it
 	b, err := toValue(p)
@@ -1616,14 +1744,7 @@ func (s *Stmt) Rows(params ...any) (*Rows, error) {
 
 func (s *Stmt) rows(params []any, own bool) (*Rows, error) {
 	s.endStep()
-	if st := cStmtReset(s.h); st < 0 {
-		err := s.errOf(st)
-		if own {
-			s.finalize()
-		}
-		return nil, err
-	}
-	if err := s.bind(params); err != nil {
+	if err := s.start(params); err != nil {
 		if own {
 			s.finalize()
 		}
@@ -1704,10 +1825,11 @@ func (s *Stmt) valueOf(p any, index int) (dbValue, error) {
 func (s *Stmt) Step() (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.step()
+	return s.step(false)
 }
 
-func (s *Stmt) step() (bool, error) {
+// step moves to the next row and, for Rows, reads it.
+func (s *Stmt) step(read bool) (ok bool, err error) {
 	if err := s.usable(); err != nil {
 		return false, err
 	}
@@ -1715,16 +1837,10 @@ func (s *Stmt) step() (bool, error) {
 		runtime.LockOSThread()
 		s.stepping = true
 	}
-	st := cStep(s.h)
-	if st == StatusRow {
-		return true, nil
+	if ok, err = s.advance(read); !ok {
+		s.endStep()
 	}
-	var err error
-	if st < 0 {
-		err = s.errOf(st)
-	}
-	s.endStep()
-	return false, err
+	return ok, err
 }
 
 func (s *Stmt) endStep() {
@@ -1815,7 +1931,7 @@ func (s *Stmt) rowJSON() ([]byte, error) {
 	return bytesOf(out), nil
 }
 
-// Reset ends the statement's run so it can run again; the bindings are kept.
+// Reset ends the statement's run so it can run again, with nothing bound.
 func (s *Stmt) Reset() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1828,6 +1944,7 @@ func (s *Stmt) reset() error {
 	}
 	st := cStmtReset(s.h)
 	s.endStep()
+	s.noRow()
 	if st < 0 {
 		return s.errOf(st)
 	}
@@ -1957,7 +2074,7 @@ func (r *Rows) Next() bool {
 	if r.done || r.err != nil {
 		return false
 	}
-	ok, err := r.s.step()
+	ok, err := r.s.step(true)
 	if !ok {
 		r.done, r.err = true, err
 	}
@@ -1967,8 +2084,14 @@ func (r *Rows) Next() bool {
 // Err is the error that ended Next, if any.
 func (r *Rows) Err() error { return r.err }
 
-// Columns are the names of the result's columns, after Next.
-func (r *Rows) Columns() []string { return r.s.columns() }
+// Columns are the names of the current row's columns: a statement that lists its columns has
+// the same ones at every row, SELECT * each record's own.
+func (r *Rows) Columns() []string {
+	if r.s.n == 0 {
+		return r.s.columns()
+	}
+	return append([]string(nil), r.s.cols.names...)
+}
 
 // JSON is the current row as a JSON object (a copy).
 func (r *Rows) JSON() (json.RawMessage, error) {
@@ -1976,29 +2099,27 @@ func (r *Rows) JSON() (json.RawMessage, error) {
 	return copyJSON(b), err
 }
 
-// Map is the current row decoded as Query decodes rows.
+// Map is the current row as Query returns one.
 func (r *Rows) Map() (map[string]any, error) {
-	b, err := r.s.rowJSON()
-	if err != nil {
+	if err := r.s.usable(); err != nil {
 		return nil, err
 	}
-	return decodeRow(b)
+	return r.s.rowMap()
 }
 
 // Value is one column of the current row, as Stmt.Column gives it.
 func (r *Rows) Value(col int) (any, error) {
-	if err := r.s.usable(); err != nil {
+	s := r.s
+	if err := s.usable(); err != nil {
 		return nil, err
 	}
-	res := cStmtResult(r.s.h)
-	if res == nil {
+	if s.n == 0 {
 		return nil, errorOf(StatusTxState, "no current row")
 	}
-	var v dbValue
-	if st := cResultValue(res, uint32(col), &v); st < 0 {
-		return nil, r.s.errOf(st)
+	if col < 0 || col >= s.n {
+		return nil, errorOf(StatusInvalidArg, fmt.Sprintf("the row has no column %d", col))
 	}
-	return r.s.db.valueOut(&v)
+	return s.db.valueOut(&s.vals[col])
 }
 
 // Close ends the rows; a second Close returns nil.
@@ -2030,36 +2151,6 @@ func (db *DB) err(st int32) error { msg, pos := db.last(); return newError(st, m
 
 func (tx *Tx) err(st int32) error { msg, pos := tx.last(); return newError(st, msg, pos) }
 
-func (db *DB) run(sql string, params []any) ([]map[string]any, error) {
-	if err := db.enter(); err != nil {
-		return nil, err
-	}
-	defer db.life.RUnlock()
-	s, err := db.prepare(sql)
-	if err != nil {
-		return nil, err
-	}
-	defer cStmtFinalize(s)
-	text, err := runStmt(s, params, db.last)
-	if err != nil {
-		return nil, err
-	}
-	return decodeRows(text)
-}
-
-func (tx *Tx) run(sql string, params []any) ([]map[string]any, error) {
-	s, err := tx.prepare(sql)
-	if err != nil {
-		return nil, err
-	}
-	defer cStmtFinalize(s)
-	text, err := runStmt(s, params, tx.last)
-	if err != nil {
-		return nil, err
-	}
-	return decodeRows(text)
-}
-
 // bindValues encodes params as DB_Values whose bytes are pinned until pin.Unpin.
 func bindValues(params []any) ([]dbValue, *runtime.Pinner, error) {
 	pin := &runtime.Pinner{}
@@ -2082,27 +2173,6 @@ func bindValues(params []any) ([]dbValue, *runtime.Pinner, error) {
 	return values, pin, nil
 }
 
-// runStmt binds params, runs the statement once and returns its rows' JSON array in the
-// engine's memory (valid until the statement's next call); last gives the message and
-// position of a failure.
-func runStmt(stmt unsafe.Pointer, params []any, last func() (string, int32)) ([]byte, error) {
-	values, pin, err := bindValues(params)
-	defer pin.Unpin()
-	if err != nil {
-		return nil, err
-	}
-	var vp *dbValue
-	if len(values) > 0 {
-		vp = &values[0]
-	}
-	var out dbSlice
-	if st := cStmtRun(stmt, vp, uint32(len(values)), &out); st < 0 {
-		msg, pos := last()
-		return nil, newError(st, msg, pos)
-	}
-	return bytesOf(out), nil
-}
-
 func copyJSON(b []byte) json.RawMessage {
 	if b == nil {
 		return nil
@@ -2110,63 +2180,37 @@ func copyJSON(b []byte) json.RawMessage {
 	return append(json.RawMessage(nil), b...)
 }
 
-// decodeRows decodes the engine's rows, the text of one JSON array. A whole number is an
-// int64, or a uint64 past int64; any other number a float64.
+// decodeRows decodes rows the engine wrote as JSON, the text of one array of objects
+// (RunMany's): each as decodeRow gives it.
 func decodeRows(text []byte) ([]map[string]any, error) {
 	rows := []map[string]any{}
 	if len(text) == 0 {
 		return rows, nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(text))
-	dec.UseNumber()
-	if err := dec.Decode(&rows); err != nil {
-		return nil, errorOf(StatusInternal, "rows are not JSON: "+err.Error())
+	v, err := decodeValue(text)
+	list, ok := v.([]any)
+	if err != nil || !ok {
+		return nil, errorOf(StatusInternal, "rows are not JSON")
 	}
-	for _, r := range rows {
-		for k, v := range r {
-			r[k] = numbers(v)
+	for _, e := range list {
+		row, ok := e.(map[string]any)
+		if !ok {
+			return nil, errorOf(StatusInternal, "rows are not JSON")
 		}
+		rows = append(rows, row)
 	}
 	return rows, nil
 }
 
+// decodeRow decodes one row the engine wrote as a JSON object (a job's). A whole number is an
+// int64, or a uint64 past int64; any other number a float64.
 func decodeRow(text []byte) (map[string]any, error) {
-	var row map[string]any
-	dec := json.NewDecoder(bytes.NewReader(text))
-	dec.UseNumber()
-	if err := dec.Decode(&row); err != nil {
-		return nil, errorOf(StatusInternal, "a row is not JSON: "+err.Error())
-	}
-	for k, v := range row {
-		row[k] = numbers(v)
+	v, err := decodeValue(text)
+	row, ok := v.(map[string]any)
+	if err != nil || !ok {
+		return nil, errorOf(StatusInternal, "a row is not JSON")
 	}
 	return row, nil
-}
-
-func numbers(v any) any {
-	switch x := v.(type) {
-	case json.Number:
-		s := string(x)
-		if !strings.ContainsAny(s, ".eE") {
-			if i, err := strconv.ParseInt(s, 10, 64); err == nil {
-				return i
-			}
-			if u, err := strconv.ParseUint(s, 10, 64); err == nil {
-				return u
-			}
-		}
-		f, _ := strconv.ParseFloat(s, 64)
-		return f
-	case map[string]any:
-		for k, e := range x {
-			x[k] = numbers(e)
-		}
-	case []any:
-		for i, e := range x {
-			x[i] = numbers(e)
-		}
-	}
-	return v
 }
 
 // valueOut copies an engine value into Go memory: nil, bool, int64, uint64, float64, string
@@ -2189,20 +2233,13 @@ func (db *DB) valueOut(v *dbValue) (any, error) {
 	case typeBytes:
 		return append([]byte{}, bytesOf(dbSlice{v.data, v.length})...), nil
 	case typeJSON:
-		var out dbSlice
-		if st := cValueToJSON(db.h, v, &out); st < 0 {
+		text, st := cValueJSON(db.h, v)
+		if st < 0 {
 			return nil, errorOf(st, "")
 		}
-		text := bytesOf(out)
 		if len(text) > 0 && text[0] != '{' && text[0] != '[' {
 			// a number, text, true, false or null inside a document: its Go value
-			var x any
-			dec := json.NewDecoder(bytes.NewReader(text))
-			dec.UseNumber()
-			if err := dec.Decode(&x); err != nil {
-				return nil, errorOf(StatusInternal, "a value is not JSON: "+err.Error())
-			}
-			return numbers(x), nil
+			return decodeValue(text)
 		}
 		return copyJSON(text), nil
 	}
