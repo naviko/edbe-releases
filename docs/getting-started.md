@@ -1,13 +1,13 @@
 # Getting started
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Everyday database tasks](query-cookbook.md#everyday-database-tasks) · [Auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints) · [Field types and indexes](field-types.md)
 
 ## Install
 
 Choose your [SDK](README.md#language-sdks) and download the matching package from
-[edbe 0.1.9](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9).
+[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
 The engine is already compiled. Use `darwin_arm64` for Apple silicon,
 `darwin_amd64` for Intel Macs, `linux_arm64` for ARM64 Linux or `linux_amd64` for x64 Linux.
 
@@ -40,12 +40,12 @@ const db = new Database("app.edbe", { mode: "fast" });  // "default" when no mod
 - A **collection** is a named set of records: `users`, `projects`. It is created by the first
   write into it, or explicitly with `CREATE COLLECTION`.
 - A **record** is a JSON document stored at the address `collection:id`. The id is one you
-  supply (`m00001` in `users:m00001`) or one the engine generates (a UUID such as
+  supply (`lhkj324f` in `users:lhkj324f`) or one the engine generates (a UUID such as
   `018f6e2a-...`, or a number in an `ID INTEGER` collection); query rows carry it in their `id`
   column. See [record ids](record-ids.md).
 - A **document** is any JSON value, usually an object. Nested fields are addressed with dots
   and brackets: `address.city`, `tags[0]`.
-- An **edge** links two records with a type: `LINK users:m00001 ->owns-> projects:1`. Traverse forward with `users:m00001->owns` or backward with `projects:1<-owns`.
+- An **edge** links two records with a type: `LINK users:lhkj324f ->owns-> projects:1`. Traverse forward with `users:lhkj324f->owns` or backward with `projects:1<-owns`.
 - An **index** speeds up filters and sorts on a field (`CREATE INDEX`, optionally unique), or
   enables [search](search.md): full text, similarity, or vectors. Joins and subqueries work
   on any field without one.
@@ -55,9 +55,9 @@ const db = new Database("app.edbe", { mode: "fast" });  // "default" when no mod
 ## First records from the CLI
 
 ```sh
-edbe app.edbe 'PUT users:m00001 {"name":"M00001","city":"M-001","age":31};'
-# {"id":"m00001"}
-edbe app.edbe 'PUT projects {"name":"Docs","owner":"m00001"};'
+edbe app.edbe 'PUT users:lhkj324f {"name":"M00001","city":"M-001","age":31};'
+# {"id":"lhkj324f"}
+edbe app.edbe 'PUT projects {"name":"Docs","owner":"lhkj324f"};'
 # {"id":"018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"}
 edbe app.edbe "SELECT name FROM users WHERE city = 'M-001';"
 # {"name":"M00001"}
@@ -76,18 +76,18 @@ object per line. The CLI takes no parameters: `?` placeholders are bound from th
 const { Database } = require("edbe");
 const db = new Database("app.edbe");
 
-db.put("users:m00001", { name: "M00001", city: "M-001", age: 31 });   // returns undefined
-const id = db.insert("projects", { name: "Docs", owner: "m00001" });
+db.put("users:lhkj324f", { name: "M00001", city: "M-001", age: 31 });   // returns undefined
+const id = db.insert("projects", { name: "Docs", owner: "lhkj324f" });
 // id === "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
 const rows = db.query("SELECT name FROM users WHERE city = ?", ["M-001"]);
 // rows === [ { name: "M00001" } ]
 
 const project = db.get(`projects:${id}`);
-// project === { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "m00001" }
+// project === { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "lhkj324f" }
 
-db.execute(`LINK users:m00001 ->owns-> projects:${id};`);         // returns undefined
-const owned = db.query("SELECT name FROM users:m00001->owns");
+db.execute(`LINK users:lhkj324f ->owns-> projects:${id};`);         // returns undefined
+const owned = db.query("SELECT name FROM users:lhkj324f->owns");
 // owned === [ { name: "Docs" } ]
 
 db.close();

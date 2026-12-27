@@ -1,11 +1,11 @@
 # C API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Import numeric samples in one call](sdk/c/best-practices.md)
 
-The [native archive](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9)
-for your platform contains `edbe.h`, the stable ABI (1.12) used by every binding.
+The [native archive](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10)
+for your platform contains `edbe.h`, the stable ABI (1.13) used by every binding.
 Link `libedbe.a` statically or `libedbe.so` / `libedbe.dylib` dynamically.
 
 Conventions:
@@ -87,8 +87,8 @@ address as text, `"users:1"`). The `id` column of results is the record's own id
 | `db_options_init(DB_Options *o)` | fill the defaults below (`struct_size` is set for you) |
 | `db_open(path, options, &db)` | open or create; `NULL` or `":memory:"` for in-memory; `options` may be `NULL` for the defaults. A failed open returns no handle: `db_errmsg(NULL)` says why, and the `log` callback, when set, receives the same message |
 | `db_close(db)` | stop the pool, release the file and free the handle. Returns `DB_ERR_BUSY` and keeps the handle usable while a transaction, result or prepared statement is open. End transactions, free results and finalize statements before retrying |
-| `db_abi_version()` | `major << 16 \| minor` (`0x1000B`) |
-| `db_version()` | the engine version string, `"0.1.9"` (`EDBE_VERSION` in the matching header) |
+| `db_abi_version()` | `major << 16 \| minor` (`0x1000D`) |
+| `db_version()` | the engine version string, `"0.1.10"` (`EDBE_VERSION` in the matching header) |
 | `db_errmsg(db)`, `db_errpos(db)`, `db_status_str(s)` | diagnostics on the handle |
 | `db_errmsg(NULL)` | why the calling thread's last `db_open` failed, for example `cannot create /x/y.edbe: No such file or directory`; empty after an open that succeeded |
 | `db_tx_errmsg(tx)`, `db_tx_errpos(tx)` | the last error raised by a call on this transaction (or on its statements and results) |
@@ -228,6 +228,35 @@ The `DB_Completion` callback has signature `void done(void *ctx, DB_Status statu
 | `db_snapshot_copy(db, dest_path, &txid)` | exact copy of the database at one moment, while it stays in use: the seed of a replica; `txid` receives its position |
 
 See [backups and maintenance](operations.md).
+
+## Files of one program: streams and versions
+
+ABI 1.13. An application's own document file: see [A file format of your own](files.md).
+
+| Function | Purpose |
+| --- | --- |
+| `db_open_file(path, options, version, &db)` | open `path` as one file with nothing beside it (no `.lock`), held by this handle alone: any other open of it is `DB_ERR_BUSY`. `version`: the version to open, 0 for the file's default |
+| `db_file_usage(db, &pages, &free_pages, &page_size)` | the file's size in pages and how many of them nothing uses |
+| `db_stream_open(tx, key, name, &stream)` | the stream `name` (`""`: the only or main one) of the record `collection:id`; one never written is empty. Good until `db_stream_close` or the end of the transaction |
+| `db_stream_size(stream, &size)` | its size in bytes |
+| `db_stream_read(stream, offset, buffer, length, &read)` | copy up to `length` bytes from `offset`; fewer at the end |
+| `db_stream_view(stream, offset, &view, &hole)` | the bytes from `offset` where the file is mapped, with no copy, as far as they lie together; `hole`: that many zeros that were never written |
+| `db_stream_write(stream, offset, data)` | write at `offset`; the stream grows to hold it |
+| `db_stream_append(stream, data, &offset)` | write at the end; `offset` is where |
+| `db_stream_prepare(stream, offset, length)`, `db_stream_put(stream, offset, data, &written)` | for several threads writing one stream: `prepare` makes the place (one thread), `put` copies bytes into a prepared place (any number of threads); `written` 0 when the place was not prepared |
+| `db_stream_insert(stream, offset, data)`, `db_stream_remove(stream, offset, length)` | put bytes in or take them out in the middle; no byte moves in the file |
+| `db_stream_truncate(stream, size)`, `db_stream_reserve(stream, size)` | set the size (longer: zeros that take no space); take room to grow to `size` in one piece |
+| `db_stream_delete(tx, key, name)`, `db_stream_list(tx, key, &json)` | remove a record's stream (`DB_ERR_NOT_FOUND` when there is none); its streams as `[{"name":"pixels","size":4196}]` |
+| `db_version_list(tx, &json)` | `[{"number":1,"name":"main","parent":0,"created":0,"default":true,"frozen":false,"current":true}]` |
+| `db_version_create(tx, name, &number)` | the transaction's state becomes a new version made from the one it is on, and the transaction goes on in it; one per transaction |
+| `db_version_changes(tx, from, to, &json)` | what differs between two versions (0: the transaction as it is): `[{"collection":"layers","id":"bg","change":"changed"}]`, a stream's entry with `"stream":"pixels"` |
+| `db_version_rename(tx, number, name)`, `db_version_set_default(tx, number)`, `db_version_delete(tx, number)` | not the open version nor the default for `delete`; what only the deleted version held is free |
+
+`db_stream_read`, `db_stream_view`, `db_stream_size` and `db_stream_put` may run on any
+number of threads at once; every other call on the transaction is made by one thread at a
+time, while none of those four runs. Streams and versions need a file opened in the default
+commit mode, without the journal and without a label; a record's delete takes its streams
+along. The JSON texts are in the calling thread's output buffer, good until its next call.
 
 ## Commit journal and replication
 

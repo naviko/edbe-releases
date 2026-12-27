@@ -1,6 +1,6 @@
 # Elixir SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Reserve inventory without overselling](best-practices.md)
 
@@ -21,13 +21,13 @@ on every run.
 
 ## Install
 
-[Download `edbe-elixir-0.1.9-<platform>.tar.gz`](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9) for the system the application runs on
+[Download `edbe-elixir-0.1.10-<platform>.tar.gz`](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10) for the system the application runs on
 (`linux_amd64`, `linux_arm64`, `darwin_amd64`, `darwin_arm64`), unpack it into the project and
 name the folder in `mix.exs`:
 
 ```elixir
 defp deps do
-  [{:edbe, path: "vendor/edbe-elixir-0.1.9-linux_amd64"}]
+  [{:edbe, path: "vendor/edbe-elixir-0.1.10-linux_amd64"}]
 end
 ```
 

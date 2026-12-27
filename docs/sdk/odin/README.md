@@ -1,12 +1,12 @@
 # Odin SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Load the next scene from a graph](best-practices.md)
 
 The Odin package `edbe` declares the engine's C API for Odin, with helpers, and links the
 engine from the static library in its folder. Download the archive for your platform:
-`edbe-odin-0.1.9-<platform>.tar.gz`, where `<platform>` is `linux_amd64`, `linux_arm64`,
+`edbe-odin-0.1.10-<platform>.tar.gz`, where `<platform>` is `linux_amd64`, `linux_arm64`,
 `darwin_amd64` or `darwin_arm64`.
 
 ## Install
@@ -15,8 +15,8 @@ Unpack the archive and put its `edbe` folder (`edbe.odin` and `libedbe.a`) besid
 program, or anywhere a collection reaches:
 
 ```sh
-tar xzf edbe-odin-0.1.9-<platform>.tar.gz
-cp -R edbe-odin-0.1.9-<platform>/edbe ./edbe
+tar xzf edbe-odin-0.1.10-<platform>.tar.gz
+cp -R edbe-odin-0.1.10-<platform>/edbe ./edbe
 ```
 
 ```odin
@@ -57,17 +57,17 @@ main :: proc() {
 	defer edbe.close(db)              // .OK
 
 	// Explicit ids: the address collection:id, created or replaced.
-	edbe.put(db, "users:m00001", `{"name":"M00001","city":"M-001","age":31}`)   // .OK
+	edbe.put(db, "users:xj97p", `{"name":"M00001","city":"M-001","age":31}`)   // .OK
 
 	// Generated ids: INSERT returns the new record's id as a row, read here as one value.
-	ids, _ := edbe.query_as(db, string, "INSERT INTO projects (doc) VALUES (?)", edbe.JSON(`{"name":"Docs","owner":"m00001"}`))
+	ids, _ := edbe.query_as(db, string, "INSERT INTO projects (doc) VALUES (?)", edbe.JSON(`{"name":"Docs","owner":"xj97p"}`))
 	// ["01a1d6cf-7bd4-7000-8397-92d705ba456b"], .OK
 	defer delete(ids)
 	project := ids[0]                 // "01a1d6cf-7bd4-7000-8397-92d705ba456b"
 
 	// ? binds the extra arguments in order. Rows come as a struct of yours, filled by column name,
 	users, _ := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "M-001")
-	// [User{id = "m00001", name = "M00001", city = "M-001", age = 31}], .OK
+	// [User{id = "xj97p", name = "M00001", city = "M-001", age = 31}], .OK
 	delete(users)                     // the rows and their text are one allocation
 
 	// or as the text of one JSON array.
@@ -77,27 +77,27 @@ main :: proc() {
 	edbe.query(db, `PUT users:a02 {"name":"A02","city":"M-001"};`)     // `[{"id":"a02"}]`, .OK
 
 	// Relations are edges between addresses; a traversal follows them.
-	edbe.query(db, "LINK users:m00001 ->owns-> ?", fmt.tprintf("projects:%s", project))   // `[]`, .OK
-	edbe.query_as(db, string, "SELECT name FROM users:m00001->owns")                      // ["Docs"], .OK
+	edbe.query(db, "LINK users:xj97p ->owns-> ?", fmt.tprintf("projects:%s", project))   // `[]`, .OK
+	edbe.query_as(db, string, "SELECT name FROM users:xj97p->owns")                      // ["Docs"], .OK
 
 	// get takes the address and returns the record as GET shows it, with its id.
 	edbe.get(db, fmt.tprintf("projects:%s", project))
-	// `{"id":"01a1d6cf-7bd4-7000-8397-92d705ba456b","name":"Docs","owner":"m00001"}`, .OK
+	// `{"id":"01a1d6cf-7bd4-7000-8397-92d705ba456b","name":"Docs","owner":"xj97p"}`, .OK
 
 	// Lookups on id take the bare id, so a reference field joins directly.
-	edbe.query(db, "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001")
+	edbe.query(db, "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "xj97p")
 	// `[{"p.name":"Docs"}]`, .OK
 
 	// Several writes, one commit.
 	tx: edbe.Tx
 	edbe.begin(db, .Write, &tx)                                                         // .OK
-	edbe.tx_query(tx, "UPDATE users SET age = age + 1 WHERE id = ?", "m00001")         // `[{"affected":1}]`, .OK
-	edbe.tx_query(tx, "INSERT INTO events (doc) VALUES (?)", edbe.JSON(`{"kind":"birthday","user":"m00001"}`))
+	edbe.tx_query(tx, "UPDATE users SET age = age + 1 WHERE id = ?", "xj97p")         // `[{"affected":1}]`, .OK
+	edbe.tx_query(tx, "INSERT INTO events (doc) VALUES (?)", edbe.JSON(`{"kind":"birthday","user":"xj97p"}`))
 	// `[{"id":"01a1d6cf-7bd5-7000-9d47-a65535009e01"}]`, .OK
 	edbe.commit(&tx)                                                                    // .OK; tx is nil now
 
 	edbe.query_as(db, User, "SELECT * FROM users ORDER BY name")
-	// [User{id = "a02", name = "A02", city = "M-001", age = nil}, User{id = "m00001", name = "M00001", city = "M-001", age = 32}], .OK
+	// [User{id = "a02", name = "A02", city = "M-001", age = nil}, User{id = "xj97p", name = "M00001", city = "M-001", age = 32}], .OK
 }
 ```
 
@@ -211,7 +211,7 @@ its address); in your own package `delete(rows)` is Odin's built-in.
 ## Version
 
 ```odin
-edbe.version()   // "0.1.9"
+edbe.version()   // "0.1.10"
 ```
 
 ## Next

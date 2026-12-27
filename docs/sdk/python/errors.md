@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Every engine failure raises `EdbeError`. Its string form is `"<STATUS>: <engine message>"`,
 or just the status name when the engine gives no message (`"DB_ERR_BUSY"`). It has three

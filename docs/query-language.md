@@ -1,6 +1,6 @@
 # Query language reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
 

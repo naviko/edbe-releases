@@ -1,6 +1,6 @@
 # Performance
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 What to choose and declare to keep queries and writes fast. None of it changes what a query
 returns.

@@ -1,6 +1,6 @@
 # Elixir API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Everything is in the module `Edbe`. A function that takes `conn` takes a database handle, and
 is then one transaction of its own, or a transaction of
@@ -410,7 +410,7 @@ Edbe.check(db)
 # {:ok, %{"depth" => 1, "entries" => 32, "index_entries" => 5, "leaves" => 1, "overflow_values" => 0,
 #         "pages" => 1, "problems" => []}}
 Edbe.version()          # version string of the loaded engine
-Edbe.abi_version()      # {1, 12}
+Edbe.abi_version()      # {1, 13}
 ```
 
 `Edbe.check/1` reads the whole file: `{:ok, report}` when nothing is wrong, `{:corrupt, report}`

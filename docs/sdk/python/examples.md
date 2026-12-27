@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Complete Python programs. Each assumes `from edbe import Database, EdbeError` and shows the
 values the calls return (generated UUIDs differ on every run).

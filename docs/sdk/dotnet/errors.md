@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Every failure throws `EdbeException`. Its `Message` is `"<STATUS>: <engine message>"`, or the
 status name alone when the engine gives no message (`"DB_ERR_BUSY"`). Three properties:

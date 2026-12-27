@@ -1,11 +1,21 @@
 # Record ids
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
-A record is addressed as `collection:id`. The **address** is what `GET`, `PUT`, `DELETE`,
-`LINK` and a traversal start name; the **id** is the record's own identifier, what the `id`
-column carries. You can choose the id or let the engine generate it; how it generates is a
-property of the collection called its **id kind**.
+Use the full **address** `collection:id` for key lookups, writes, deletes, links
+and traversal starts. In `users:lhkj324f`, the collection is `users` and the
+**id** is `lhkj324f`. SQL already names the collection in `FROM`, so compare
+the `id` column with just the id.
+
+| Operation | Example |
+| --- | --- |
+| Store a record by address | `PUT users:lhkj324f {"active":true};` |
+| Read it by address | `GET users:lhkj324f;` |
+| Read it by id | `SELECT * FROM users WHERE id = 'lhkj324f';` |
+
+You choose the format of a text id. For example, `lhkj324f`, `draft7` and
+`q92` can all belong to the same collection. The collection's **id kind**
+determines whether EDBE can generate ids when you omit them.
 
 ## Auto-increment with ID INTEGER
 

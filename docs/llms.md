@@ -1,6 +1,6 @@
 # Guide for AI assistants
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 This page is for AI coding assistants and the developers who use them. It lists what edbe is,
 the rules that differ from SQL databases you may know, and the patterns to generate. Paste it

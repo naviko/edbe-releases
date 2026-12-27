@@ -1,6 +1,6 @@
 # SQL query cookbook
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Choose from 228 SQL examples with expected results. Each everyday task uses its own
 collections. Pick a group and run its blocks in order on a fresh database.

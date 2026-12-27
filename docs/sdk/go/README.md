@@ -1,6 +1,6 @@
 # Go SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Store scores and load a typed leaderboard](best-practices.md)
 
@@ -20,13 +20,13 @@ maintenance, the commit journal and replicas, and the worker pool ([API](api.md)
 ## Install
 
 ```sh
-go get github.com/naviko/edbe-releases/go@v0.1.9
+go get github.com/naviko/edbe-releases/go@v0.1.10
 ```
 
-Or download `edbe-go-0.1.9.tar.gz` from the releases, unpack it, and point your module at it:
+Or download `edbe-go-0.1.10.tar.gz` from the releases, unpack it, and point your module at it:
 
 ```sh
-go mod edit -require=github.com/naviko/edbe-releases/go@v0.1.9 -replace=github.com/naviko/edbe-releases/go=./edbe-go-0.1.9
+go mod edit -require=github.com/naviko/edbe-releases/go@v0.1.10 -replace=github.com/naviko/edbe-releases/go=./edbe-go-0.1.10
 ```
 
 ```go
@@ -69,11 +69,11 @@ func main() {
 	defer db.Close()
 
 	// Explicit ids: the address collection:id, created or replaced.
-	db.Put("users:m00001", map[string]any{"name": "M00001", "city": "M-001", "age": 31}) // nil
+	db.Put("users:q7r92", map[string]any{"name": "M00001", "city": "M-001", "age": 31}) // nil
 
 	// Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 	// A reference to a record in a known collection stores the bare id.
-	project, err := db.Insert("projects", map[string]any{"name": "Docs", "owner": "m00001"})
+	project, err := db.Insert("projects", map[string]any{"name": "Docs", "owner": "q7r92"})
 	// 01a1d6cd-fbc0-7000-84e3-8c36057e5508, nil
 
 	// Use a struct when you know the fields. Each ? binds one argument in order.
@@ -86,27 +86,27 @@ func main() {
 	// [map[id:a02]], nil
 
 	// Relations are edges between addresses; a traversal follows them.
-	db.Execute("LINK users:m00001 ->owns-> ?", "projects:"+project.(string)) // nil
-	edbe.QueryAs[Named](db, "SELECT name FROM users:m00001->owns")
+	db.Execute("LINK users:q7r92 ->owns-> ?", "projects:"+project.(string)) // nil
+	edbe.QueryAs[Named](db, "SELECT name FROM users:q7r92->owns")
 	// [{Docs}], nil
 
 	// Get takes the address and returns the record as a GET statement does: its id and fields.
 	db.Get("projects:" + project.(string))
-	// map[id:01a1d6cd-fbc0-7000-84e3-8c36057e5508 name:Docs owner:m00001], nil
+	// map[id:01a1d6cd-fbc0-7000-84e3-8c36057e5508 name:Docs owner:q7r92], nil
 
 	// Lookups on id take the bare id, so a reference field joins directly.
-	edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001")
+	edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "q7r92")
 	// [{Docs}], nil
 
 	// Several writes, one commit.
 	tx, err := db.Begin(true)
-	tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001")    // nil
-	tx.Insert("events", map[string]any{"kind": "birthday", "user": "m00001"})
+	tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "q7r92")    // nil
+	tx.Insert("events", map[string]any{"kind": "birthday", "user": "q7r92"})
 	// 01a1d6cd-fbc2-7000-af09-75dba9d1f881, nil
 	tx.Commit() // nil
 
-	fmt.Println(db.Get("users:m00001"))
-	// map[age:32 city:M-001 id:m00001 name:M00001], nil
+	fmt.Println(db.Get("users:q7r92"))
+	// map[age:32 city:M-001 id:q7r92 name:M00001], nil
 }
 ```
 
@@ -203,8 +203,8 @@ e.Pos                             // 7: the byte offset in the SQL text
 ## Version
 
 ```go
-edbe.Version()      // "0.1.9"
-edbe.ABIVersion()   // 1, 12
+edbe.Version()      // "0.1.10"
+edbe.ABIVersion()   // 1, 13
 ```
 
 ## Next

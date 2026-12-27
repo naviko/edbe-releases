@@ -1,6 +1,6 @@
 # Storage, durability and concurrency
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ## Files
 

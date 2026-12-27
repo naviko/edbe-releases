@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 `edbe.QueryAs[T]` returns query errors unchanged. If a column's value does not fit the
 field it goes into, the call returns a nil slice and an `*edbe.ColumnError`, which names the

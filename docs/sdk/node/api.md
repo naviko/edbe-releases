@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```js
 const { Database, Transaction, Statement, EdbeError } = require("edbe");
@@ -407,11 +407,11 @@ await db.snapshotCopyAsync("backup.edbe");      // 7n  the txid of the copy
 
 ### Database.abiVersion()
 
-Returns the C ABI version of the linked engine, currently `{ major: 1, minor: 12 }`.
+Returns the C ABI version of the linked engine, currently `{ major: 1, minor: 13 }`.
 
 ### Database.version()
 
-The engine's version string: `"0.1.9"`.
+The engine's version string: `"0.1.10"`.
 
 ### Database.asyncBackend
 

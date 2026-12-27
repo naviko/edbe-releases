@@ -1,6 +1,6 @@
 # Node and Bun SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Ingest a batch and stream a report](best-practices.md)
 
@@ -23,19 +23,19 @@ an array of row objects, even for one row; `insert` returns the generated id (a 
 number for an `ID INTEGER` collection); `execute`, `put` and `delete` return `undefined`.
 
 Two spellings of a record run through these pages. Its *address* is `collection:id`
-(`users:m00001`, `invoices:100`) and is what `get`, `put`, `delete`, `GET`, `PUT`, `DELETE`,
+(`users:lhkj324f`, `invoices:100`) and is what `get`, `put`, `delete`, `GET`, `PUT`, `DELETE`,
 `LINK`, traversal starts and `setPrincipal` take. Its *id* is the part after the colon
-(`"m00001"`, `100`) and is what the `id` column carries, what `insert` returns, and what
+(`"lhkj324f"`, `100`) and is what the `id` column carries, what `insert` returns, and what
 `WHERE id = ?` compares against.
 
 ## Install
 
 Download the Node package for your platform from
-[edbe 0.1.9](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9).
+[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
 Use Node 20+ or Bun 1.1+. For example, on x64 Linux run
 
 ```sh
-npm install ./edbe-node-0.1.9-linux_amd64.tar.gz
+npm install ./edbe-node-0.1.10-linux_amd64.tar.gz
 ```
 
 With Bun, use `bun add` with the same archive. The package includes the addon and
@@ -64,11 +64,11 @@ const { Database } = require("edbe");
 const db = new Database("app.edbe");
 
 // Explicit ids: the address collection:id, created or replaced.
-db.put("users:m00001", { name: "M00001", city: "M-001", age: 31 });    // undefined
+db.put("users:lhkj324f", { name: "M00001", city: "M-001", age: 31 });    // undefined
 
 // Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 // A reference to a record in a known collection stores the bare id.
-const project = db.insert("projects", { name: "Docs", owner: "m00001" });
+const project = db.insert("projects", { name: "Docs", owner: "lhkj324f" });
 // project === "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
 // Queries return arrays of plain objects; ? binds parameters in order.
@@ -80,13 +80,13 @@ db.query('PUT users:a02 {"name":"A02","city":"M-001"};');
 // [ { id: "a02" } ]
 
 // Edges link addresses; a traversal follows them.
-db.execute("LINK users:m00001 ->owns-> ?", [`projects:${project}`]);   // undefined
-db.query("SELECT name FROM users:m00001->owns");
+db.execute("LINK users:lhkj324f ->owns-> ?", [`projects:${project}`]);   // undefined
+db.query("SELECT name FROM users:lhkj324f->owns");
 // [ { name: "Docs" } ]
 
 // Records come back with their id; the address is built from the collection and the id.
 db.get(`projects:${project}`);
-// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "m00001" }
+// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "lhkj324f" }
 
 // A reference field joins on the id column.
 db.query("SELECT p.name, u.name AS owner FROM projects p JOIN users u ON u.id = p.owner");
@@ -94,11 +94,11 @@ db.query("SELECT p.name, u.name AS owner FROM projects p JOIN users u ON u.id = 
 
 // Several writes, one commit. WHERE id = ? takes the id, not the address.
 db.transaction((tx) => {
-  tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", ["m00001"]);
-  tx.insert("events", { kind: "birthday", user: "m00001" });
+  tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", ["lhkj324f"]);
+  tx.insert("events", { kind: "birthday", user: "lhkj324f" });
 });                                                                       // undefined
-db.get("users:m00001");
-// { id: "m00001", age: 32, city: "M-001", name: "M00001" }
+db.get("users:lhkj324f");
+// { id: "lhkj324f", age: 32, city: "M-001", name: "M00001" }
 
 db.close();
 ```

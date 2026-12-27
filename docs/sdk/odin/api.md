@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```odin
 import edbe "edbe"
@@ -803,8 +803,8 @@ edbe.query_as(db, int, "SELECT COUNT(*) FROM users", allocator = context.temp_al
 | `status_str(st)` | the status's name: `"DB_OK"`, `"DB_ERR_NOT_FOUND"`, ... (`"DB_"` and the `Status` name) |
 | `errmsg(db)` / `errpos(db)` | the message of the handle's last failed call, and the byte offset of a syntax error (else -1); `errmsg(nil)` is why this thread's last `open` failed |
 | `tx_errmsg(tx)` / `tx_errpos(tx)` | the same for the transaction's last failed call |
-| `abi_version()` | `major << 16 \| minor`: `65548` (1.12) |
-| `version()` | the engine's version string, `"0.1.9"` |
+| `abi_version()` | `major << 16 \| minor`: `65549` (1.13) |
+| `version()` | the engine's version string, `"0.1.10"` |
 
 A failure the SDK finds itself (an argument it does not bind, a nil `Tx`, a column that does
 not fit a field of `query_as` or a `column_` read) never reaches the engine; `errmsg` /

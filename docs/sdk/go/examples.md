@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Complete Go programs, shown as the body of `main`. Each assumes
 `import edbe "github.com/naviko/edbe-releases/go"` and `type M = map[string]any`, and shows

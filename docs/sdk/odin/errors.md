@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Every call returns an `edbe.Status`: `.OK` (0) on success (`.ROW` and `.DONE`, 1 and 2, are
 the C API's stepping results), or a negative error. Three calls say more about a failure:

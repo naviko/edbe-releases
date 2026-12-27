@@ -1,10 +1,10 @@
 # Command line
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 The `edbe` command opens a database file and runs statements against it. Use it for scripts,
 migrations, inspection and backups. Download the native archive for your platform from
-[edbe 0.1.9](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9).
+[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
 Put the extracted `edbe` executable on your `PATH` or run it as `./edbe` from its directory.
 
 ## Run statements
@@ -68,7 +68,7 @@ edbe --version
 ```
 
 ```
-edbe 0.1.9 (ABI 1.12)
+edbe 0.1.10 (ABI 1.13)
 ```
 
 The engine version and the version of its C API. `edbe --help` (or `-h`) prints the usage line.

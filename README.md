@@ -1,6 +1,6 @@
 # edbe
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 An embedded database for applications: documents, relationships, search and permissions in
 one small library, with short syntax for each. Your application opens a file. There is no
@@ -16,7 +16,7 @@ GRANT SELECT ON notes TO app WHERE owner = @principal.id;
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [SQL cookbook and everyday tasks](docs/query-cookbook.md) · [Field types and indexes](docs/field-types.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [SDK best practices](docs/README.md#language-sdks) · [AI assistants](docs/llms.md)
+[Getting started](docs/getting-started.md) · [SQL cookbook and everyday tasks](docs/query-cookbook.md) · [Field types and indexes](docs/field-types.md) · [Query language](docs/query-language.md) · [Application files and game saves](docs/files.md) · [All guides](docs/README.md) · [SDK best practices](docs/README.md#language-sdks) · [AI assistants](docs/llms.md)
 
 **SDKs** · [Node.js and Bun](docs/sdk/node/README.md) · [Python](docs/sdk/python/README.md) · [C# / .NET](docs/sdk/dotnet/README.md) · [Go](docs/sdk/go/README.md) · [Elixir](docs/sdk/elixir/README.md) · [Rust](docs/sdk/rust/README.md) · [Odin](docs/sdk/odin/README.md) · [C](docs/c-api.md) · [C++](docs/sdk/cpp/README.md)
 
@@ -59,7 +59,7 @@ Download the file for your language and platform from the [releases](https://git
 ### Node.js / Bun
 
 ```sh
-npm install edbe-node-0.1.9-<platform>.tar.gz
+npm install edbe-node-0.1.10-<platform>.tar.gz
 ```
 
 ```js
@@ -72,7 +72,7 @@ db.query("SELECT name FROM users WHERE city = ?", ["O-01"]);   // [ { name: "A01
 ### Python
 
 ```sh
-pip install edbe-python-0.1.9-<platform>.tar.gz
+pip install edbe-python-0.1.10-<platform>.tar.gz
 ```
 
 ```python
@@ -85,8 +85,8 @@ list(db.query("SELECT name FROM users WHERE city = ?", "O-01"))  # [{'name': 'A0
 ### .NET
 
 ```sh
-tar xzf edbe-dotnet-0.1.9-<platform>.tar.gz
-dotnet add package Edbe --source edbe-dotnet-0.1.9-<platform>
+tar xzf edbe-dotnet-0.1.10-<platform>.tar.gz
+dotnet add package Edbe --source edbe-dotnet-0.1.10-<platform>
 ```
 
 ```csharp
@@ -99,8 +99,8 @@ db.Query("SELECT name FROM users WHERE city = ?", "O-01");      // [ { "name": "
 ### C / C++
 
 ```sh
-tar xzf edbe-0.1.9-<platform>.tar.gz
-c++ -std=c++17 app.cpp -Iedbe-0.1.9-<platform> edbe-0.1.9-<platform>/libedbe.a -pthread -o app
+tar xzf edbe-0.1.10-<platform>.tar.gz
+c++ -std=c++17 app.cpp -Iedbe-0.1.10-<platform> edbe-0.1.10-<platform>/libedbe.a -pthread -o app
 ```
 
 ```cpp
@@ -118,7 +118,7 @@ int main() {
 ### Go
 
 ```sh
-go get github.com/naviko/edbe-releases/go@v0.1.9
+go get github.com/naviko/edbe-releases/go@v0.1.10
 ```
 
 ```go
@@ -136,7 +136,7 @@ package loads its embedded shared library. Nothing is compiled from edbe's sourc
 
 ```toml
 [dependencies]
-edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.9" }
+edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.10" }
 ```
 
 ```rust
@@ -150,7 +150,7 @@ db.query("SELECT name FROM users WHERE city = ?", &["O-01".into()])?;   // [{"na
 ### Odin
 
 ```sh
-tar xzf edbe-odin-0.1.9-<platform>.tar.gz    # the package folder edbe/: put it beside your code
+tar xzf edbe-odin-0.1.10-<platform>.tar.gz    # the package folder edbe/: put it beside your code
 ```
 
 ```odin
@@ -164,11 +164,11 @@ edbe.query(db, "SELECT name FROM users WHERE city = ?", "O-01")   // [{"name":"A
 ### Elixir / Erlang
 
 ```sh
-tar xzf edbe-elixir-0.1.9-<platform>.tar.gz -C vendor    # a Mix project with the engine compiled (a NIF)
+tar xzf edbe-elixir-0.1.10-<platform>.tar.gz -C vendor    # a Mix project with the engine compiled (a NIF)
 ```
 
 ```elixir
-# mix.exs: {:edbe, path: "vendor/edbe-elixir-0.1.9-<platform>"}
+# mix.exs: {:edbe, path: "vendor/edbe-elixir-0.1.10-<platform>"}
 {:ok, db} = Edbe.open("app.edbe")
 :ok = Edbe.put(db, "users", "a01", %{"name" => "A01", "city" => "O-01"})
 Edbe.query(db, "SELECT name FROM users WHERE city = ?", ["O-01"])   # {:ok, [%{"name" => "A01"}]}

@@ -1,4 +1,4 @@
-/* edbe — Embedded Database Engine: stable C ABI (ABI 1.12)
+/* edbe — Embedded Database Engine: stable C ABI (ABI 1.13)
  *
  * Every function returns DB_Status; results travel through out-parameters.
  * Non-negative codes are success states, negative codes are errors.
@@ -23,13 +23,17 @@
  *      work with. db_stmt_row: a row's values and names in one call. A batch that writes
  *      (db_stmt_run_values, db_stmt_run_many) on a statement of a handle is one transaction,
  *      and db_stmt_batch_begin / db_stmt_batch_end make one of a batch run a piece at a time.
+ * 1.13: files of one program. db_open_file: a file open in one place at a time, with nothing
+ *      beside it. db_stream_*: bytes of any size that belong to a record, kept raw in the file
+ *      and read and written in place. db_version_*: versions of a file kept side by side.
+ *      db_file_usage. db_compact copies streams and versions.
  *
  * Threads. A DB may be used by several threads at once, each with its own transactions. A
  * DB_Tx, DB_Stmt or DB_Result is used by one thread at a time; which thread makes a call does
  * not matter (since 1.10; before, it had to be the one that created it). What a call hands
  * back "until the calling thread's next call" is to be copied before the caller moves on.
  */
-#define EDBE_VERSION "0.1.9"
+#define EDBE_VERSION "0.1.10"
 #ifndef EDBE_H
 #define EDBE_H
 
@@ -43,6 +47,7 @@ extern "C" {
 typedef struct DB        DB;
 typedef struct DB_Tx     DB_Tx;
 typedef struct DB_Stmt   DB_Stmt;
+typedef struct DB_Stream DB_Stream;
 typedef struct DB_Result DB_Result;
 typedef int32_t          DB_Status;
 
@@ -183,7 +188,7 @@ DB_Status db_open(const char *path, const DB_Options *options, DB **out_db);   /
 /* DB_ERR_BUSY leaves the handle usable. Free results, finalize statements and end transactions before closing. */
 DB_Status db_close(DB *db);
 uint32_t  db_abi_version(void);                 /* major << 16 | minor */
-const char *db_version(void);                   /* engine version, e.g. "0.1.9" (EDBE_VERSION of the matching header) */
+const char *db_version(void);                   /* engine version, e.g. "0.1.10" (EDBE_VERSION of the matching header) */
 const char *db_errmsg(const DB *db);            /* last error on this handle (any thread); db NULL: why the calling thread's last db_open failed */
 int32_t   db_errpos(const DB *db);              /* byte offset of a syntax error, or -1 */
 /* The last error raised by a call on this transaction (or on a statement or result of it):
@@ -344,6 +349,85 @@ DB_Status db_compact(DB *db, const char *dest_path);    /* the records into a ne
                                                            already; a copy that fails leaves no file */
 DB_Status db_checkpoint(DB *db);                        /* WAL mode: write every logged page into the file and empty the log
                                                            (emptied only once no reader holds a snapshot). Since ABI 1.3. */
+
+/* ---- Files of one program: one file, streams, versions (ABI 1.13) ----
+ *
+ * db_open_file opens a database as a program's own file, the way a document is opened: it is
+ * open in one place at a time (DB_ERR_BUSY at once when it is open elsewhere, by db_open too),
+ * the lock is on the file itself, and no file is made beside it. `version`: the version of the
+ * file to open (db_version_list); 0, its default one. The options are db_open's; streams and
+ * versions need commits straight to the file (DB_MODE_DEFAULT or DB_MODE_DURABLE). */
+DB_Status db_open_file(const char *path, const DB_Options *options, uint64_t version, DB **out_db);
+
+/* The file's pages, those of them that are free (to be used again, or dropped by
+ * db_compact), and the size of a page. Any out-parameter may be NULL. */
+DB_Status db_file_usage(DB *db, uint64_t *out_pages, uint64_t *out_free_pages, uint32_t *out_page_size);
+
+/* Streams. A stream is bytes of any size that belong to a record: the record `key`
+ * ("collection:id") has any number of them, each under a name (the empty name for its only or
+ * main one). The bytes are kept raw in the file, outside the records' tree: reading and
+ * writing them costs what reading and writing a file does, and inserting or removing in the
+ * middle moves no byte. A stream changes with its transaction, like a record: readers see it
+ * as last committed, a rollback or a crash leaves it as it was, and a record's delete takes
+ * its streams along. A write transaction changes streams; the record must be there.
+ *
+ * A DB_Stream is good until db_stream_close or the end of its transaction, whichever is first.
+ * db_stream_read, db_stream_view, db_stream_size and db_stream_put may be called from any
+ * number of threads at once; every other call on the transaction or its streams is made by
+ * one thread at a time, while none of those four runs (a read may fetch a part of a long
+ * stream's map from the transaction). To write one stream from several threads:
+ * db_stream_prepare the range (or db_stream_reserve and db_stream_append the room) on one,
+ * then db_stream_put from all. A stream's name is UTF-8 with no zero byte. */
+DB_Status db_stream_open    (DB_Tx *tx, DB_Slice key, DB_Slice name, DB_Stream **out_stream);
+DB_Status db_stream_close   (DB_Stream *stream);
+DB_Status db_stream_size    (DB_Stream *stream, uint64_t *out_size);
+DB_Status db_stream_read    (DB_Stream *stream, uint64_t offset, void *buffer, size_t length,
+                             size_t *out_read);             /* fewer than `length` at the stream's end */
+DB_Status db_stream_view    (DB_Stream *stream, uint64_t offset, DB_Slice *out_view,
+                             uint64_t *out_hole);           /* the bytes where the file is mapped, with no copy: as many as lie
+                                                               in one piece from `offset`; or out_hole zeros that were never
+                                                               written and are nowhere; both empty at the end. Readable until
+                                                               db_close, the stream's bytes until the transaction ends. */
+DB_Status db_stream_write   (DB_Stream *stream, uint64_t offset, DB_Slice data);  /* the stream grows to hold it; a gap is zeros */
+DB_Status db_stream_append  (DB_Stream *stream, DB_Slice data, uint64_t *out_offset);
+DB_Status db_stream_prepare (DB_Stream *stream, uint64_t offset, uint64_t length); /* a place for these bytes that db_stream_put
+                                                               may write; what they hold until then is not defined */
+DB_Status db_stream_put     (DB_Stream *stream, uint64_t offset, DB_Slice data,
+                             int32_t *out_written);         /* writes bytes this transaction wrote or prepared before, and
+                                                               changes nothing else; *out_written 0 and nothing done when
+                                                               some of them are not */
+DB_Status db_stream_insert  (DB_Stream *stream, uint64_t offset, DB_Slice data);  /* what was at `offset` and after moves up */
+DB_Status db_stream_remove  (DB_Stream *stream, uint64_t offset, uint64_t length); /* what came after moves down */
+DB_Status db_stream_truncate(DB_Stream *stream, uint64_t size);                   /* longer: zeros that take no space */
+DB_Status db_stream_reserve (DB_Stream *stream, uint64_t size);                   /* room to reach `size` by appending, in one piece */
+DB_Status db_stream_delete  (DB_Tx *tx, DB_Slice key, DB_Slice name);             /* DB_ERR_NOT_FOUND when there is none */
+DB_Status db_stream_list    (DB_Tx *tx, DB_Slice key, DB_Slice *out_json);        /* [{"name":"","size":1024}, ...] in the thread's
+                                                                                     output buffer (see db_get) */
+
+/* Versions. A file holds any number of versions of itself, each a whole state of its records
+ * and streams; a handle is on one of them (db_open_file's `version`). A version made from
+ * another shares everything the two have in common, so it costs what differs. A version that
+ * another was made from is frozen: writes to it are refused with DB_ERR_READONLY. A file no
+ * version was made in has one, number 1, "main".
+ *
+ * db_version_create makes a version from the one the transaction is on and the transaction
+ * goes on in the new one: what it has changed and not committed belongs to the new version,
+ * and the one it was on stays as last committed. One per transaction; after the commit the
+ * handle is on the new version. db_version_delete frees what only that version held; the
+ * default version and the one that is open cannot be deleted. The JSON is in the thread's
+ * output buffer (see db_get):
+ *   db_version_list:    [{"number":1,"name":"main","parent":0,"created":1798329600000,
+ *                         "default":true,"frozen":false,"current":true}, ...]
+ *   db_version_changes: [{"collection":"c","id":"x","change":"added"|"removed"|"changed"}, ...]
+ *                       from version `from` to version `to`, with "stream":"name" when it is a
+ *                       stream of the record that differs; 0 names the version the transaction
+ *                       is on as the transaction has it now, a number a version as committed. */
+DB_Status db_version_list       (DB_Tx *tx, DB_Slice *out_json);
+DB_Status db_version_create     (DB_Tx *tx, DB_Slice name, uint64_t *out_number);
+DB_Status db_version_delete     (DB_Tx *tx, uint64_t number);
+DB_Status db_version_rename     (DB_Tx *tx, uint64_t number, DB_Slice name);
+DB_Status db_version_set_default(DB_Tx *tx, uint64_t number);
+DB_Status db_version_changes    (DB_Tx *tx, uint64_t from, uint64_t to, DB_Slice *out_json);
 
 /* Commit journal and replication (file mode). With options.journal every commit appends its
  * written pages and new meta to <path>.journal (not a write-ahead log: the data file stays

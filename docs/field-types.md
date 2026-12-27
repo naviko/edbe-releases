@@ -1,6 +1,6 @@
 # Field types and indexes
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 An edbe collection holds documents. A declared field is the equivalent of a typed
 column. You can declare just the fields you need to validate, or add `STRICT` to

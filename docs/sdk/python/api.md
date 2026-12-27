@@ -1,15 +1,23 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```python
-from edbe import Database, Transaction, Statement, Result, EdbeError
+from edbe import Database, Transaction, Statement, Result, EdbeError, File, FormatError
 ```
 
 Everything is in one module. Rows are plain dicts, documents are dicts (or lists). A record
 is addressed by a string of the form `collection:id` (`get`, `put`, `delete`, `set_principal`
 take one); its id on its own (`"m00001"`, `100`) is what the `id` column carries, what `insert`
 returns, and what `WHERE id = ?` compares against.
+
+## File
+
+Use [`File.create` and `File.open`](../../files.md) for a document or game save
+that one program opens at a time. The file guide covers records, streams,
+versions and `FormatError`. Pass the collection and id separately to
+`file.records.get("users", "team8x")`. The database API below takes a single
+address in `db.get("users:team8x")`.
 
 ## Database
 
@@ -244,8 +252,8 @@ Cancels the statement running on this handle from another thread; it raises
 | `check()` | dict | the structural report (`{"pages": 1, "leaves": 1, "entries": 23, "depth": 1, "overflow_values": 0, "index_entries": 0, "problems": []}`); problems found are listed, not raised |
 | `compact(dest_path)` | `None` | write a compacted copy |
 | `checkpoint()` | `None` | `"fast"`: move recent commits into the main file, so it can be copied on its own |
-| `Database.abi_version()` | `(major, minor)` | static; `(1, 12)` |
-| `Database.version()` | `str` | static; the engine's version string, `"0.1.9"` |
+| `Database.abi_version()` | `(major, minor)` | static; `(1, 13)` |
+| `Database.version()` | `str` | static; the engine's version string, `"0.1.10"` |
 | `close()` | `None` | finalizes statements created by `db.prepare()`, then closes the database. The context manager does the same on exit |
 
 Finish running calls, close results and end transactions before closing the database.

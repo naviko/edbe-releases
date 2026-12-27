@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Every call returns `edbe::Result<T>`, and every failure is an `edbe::Error`:
 

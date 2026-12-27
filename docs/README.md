@@ -1,6 +1,6 @@
 # edbe documentation
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 edbe is an embedded database for applications: JSON documents, graph relationships, full-text
 and vector search, schemas, permissions and transactions in one file, with no server to run.
@@ -20,6 +20,7 @@ use a synthetic grid centered at zero latitude and longitude.
 | [Relationships](relationships.md) | Joins on any field with or without an index, references and graph edges, and when to use each; traversals over several hops |
 | [Search](search.md) | Full-text search with ranking, typo-tolerant similarity search, vector search over your embeddings |
 | [Encryption](encryption.md) | Encrypted fields and the `encrypt()` / `decrypt()` functions under a key given when the database is opened; what is and is not protected |
+| [Application files and game saves](files.md) | Save SQL records, binary streams and named versions together in one file with Python or C. |
 | [Permissions](permissions.md) | Roles, field-level access and row-level policies for multi-tenant and user-facing queries; policies that ask other collections with subqueries |
 | [Storage, durability and concurrency](storage.md) | Database files, in-memory databases, durability modes, readers and writers, every limit and its error |
 | [Performance](performance.md) | Batching, indexing, paging and query plans |

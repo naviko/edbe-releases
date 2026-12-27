@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```rust
 use edbe::{Database, Transaction, Statement, Rows, RowRef, Row, Cell, FromRow, FromValue, Mode, Options, Value, Stats, Interrupter, Error, Status, Result};
@@ -412,8 +412,8 @@ db.clear_commit_hook()?;                                                        
 | `query("EXPLAIN SELECT ...", ..)` | `Vec<Row>` | how the statement would be answered ([diagnostics](../../query-language.md#diagnostics)) |
 | `query("ANALYZE SELECT ...", ..)` | `Vec<Row>` | the same after running it, with `actual_rows` and `ns` |
 | `execute("ANALYZE;", &[])` | `()` | refresh the statistics the choice between indexes relies on |
-| `edbe::version()` | `String` | the engine's version, `"0.1.9"` |
-| `edbe::abi_version()` | `(u32, u32)` | the C ABI version, `(1, 12)` |
+| `edbe::version()` | `String` | the engine's version, `"0.1.10"` |
+| `edbe::abi_version()` | `(u32, u32)` | the C ABI version, `(1, 13)` |
 
 ### stats(), stats_reset(), index_seeks(index)
 

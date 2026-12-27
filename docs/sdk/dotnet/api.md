@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```csharp
 using Edbe;   // Database, Transaction, AsyncTransaction, Statement, Row, Reader, Values, ColumnType, RecordId, Options, Mode, Durability, EdbeException
@@ -349,8 +349,8 @@ that stand or fall together, with other work of the program between them, begin 
 | `CheckIntegrity()` | `JsonDocument` | the structural report; it lists found problems in `problems` instead of throwing |
 | `Compact(string destPath)` | | write a compacted copy |
 | `Checkpoint()` | | `Mode.Fast`: move recent commits into the main file, so it can be copied on its own; does nothing in the other modes |
-| `Database.AbiVersion()` | `(int Major, int Minor)` | static; `(1, 12)` |
-| `Database.Version()` | `string` | static; the engine's version, `"0.1.9"` |
+| `Database.AbiVersion()` | `(int Major, int Minor)` | static; `(1, 13)` |
+| `Database.Version()` | `string` | static; the engine's version, `"0.1.10"` |
 | `Dispose()` | | finalizes idle statements and closes the handle. An active call, live reader, running statement or open transaction can raise `DB_ERR_BUSY`. Release it and retry. The database stays usable, but statements already finalized stay closed |
 
 ```csharp

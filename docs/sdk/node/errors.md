@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Every engine failure throws an `EdbeError` (a subclass of `Error`) whose `message` is `"<STATUS>: <engine message>"`, or
 just `"<STATUS>"` when the engine has no message, with these properties:

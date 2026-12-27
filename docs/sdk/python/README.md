@@ -1,6 +1,6 @@
 # Python SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Serve a tenant's notes](best-practices.md)
 
@@ -9,6 +9,7 @@ The Python package uses `ctypes` to load its bundled engine.
 | Page | Contents |
 | --- | --- |
 | this page | install, open a database, a first program |
+| [Save files](../../files.md) | Create an application file with `File`, save records and binary streams together, and switch between saved versions. |
 | [API reference](api.md) | every method of `Database`, `Transaction`, `Statement` and `Result`, options, parameters, rows |
 | [Transactions](transactions.md) | implicit and explicit transactions, snapshots, the single writer |
 | [Errors](errors.md) | `EdbeError`, every status, handling patterns |
@@ -22,19 +23,19 @@ iterator over row dicts, shown wrapped in `list(...)`; `insert` returns the new 
 (a `str`, or an `int` for an `ID INTEGER` collection); `execute`, `put` and `delete` return
 `None`. Generated UUIDs differ on every run.
 
-A record is addressed as `collection:id` (`users:m00001`, `invoices:100`): that is what `get`,
+A record is addressed as `collection:id` (`users:team8x`, `invoices:100`): that is what `get`,
 `put`, `delete`, `GET`, `PUT`, `LINK`, traversal starts and `set_principal` take. The `id`
 column of a query result, and the value `insert` returns, is the record's own id without the
-collection (`"m00001"`, `100`); the `collection` column gives the collection name.
+collection (`"team8x"`, `100`); the `collection` column gives the collection name.
 
 ## Install
 
 Download the Python package for your platform from
-[edbe 0.1.9](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9).
+[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
 For example, on x64 Linux run
 
 ```sh
-python3 -m pip install ./edbe-python-0.1.9-linux_amd64.tar.gz
+python3 -m pip install ./edbe-python-0.1.10-linux_amd64.tar.gz
 ```
 
 ```python
@@ -72,11 +73,11 @@ from edbe import Database
 db = Database("app.edbe")
 
 # Explicit ids: the address collection:id, created or replaced.
-db.put("users:m00001", {"name": "M00001", "city": "M-001", "age": 31})    # None
+db.put("users:team8x", {"name": "M00001", "city": "M-001", "age": 31})    # None
 
 # Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 # A reference to a record in a known collection stores the bare id.
-project = db.insert("projects", {"name": "Docs", "owner": "m00001"})
+project = db.insert("projects", {"name": "Docs", "owner": "team8x"})
 # project == "01a1cbc3-7cb4-7000-906e-8379b199c333"
 
 # Queries return row dicts; ? binds the extra arguments in order.
@@ -88,24 +89,24 @@ list(db.query('PUT users:a02 {"name":"A02","city":"M-001"};'))
 # [{"id": "a02"}]
 
 # Relations are edges between addresses; a traversal follows them.
-db.execute("LINK users:m00001 ->owns-> ?", f"projects:{project}")    # None
-list(db.query("SELECT name FROM users:m00001->owns"))
+db.execute("LINK users:team8x ->owns-> ?", f"projects:{project}")    # None
+list(db.query("SELECT name FROM users:team8x->owns"))
 # [{"name": "Docs"}]
 
 # get takes the address and returns the stored document itself (no id field): None when absent.
 db.get(f"projects:{project}")
-# {"name": "Docs", "owner": "m00001"}
+# {"name": "Docs", "owner": "team8x"}
 
 # Lookups on id take the bare id, so a reference field joins directly.
-list(db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001"))
+list(db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "team8x"))
 # [{"p.name": "Docs"}]
 
 # Several writes, one commit: the block commits on success and rolls back on an exception.
 with db.begin() as tx:
-    tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001")   # None
-    tx.insert("events", {"kind": "birthday", "user": "m00001"})           # "01a1cbc3-7cb6-7000-ae30-ffcec85178e3"
+    tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", "team8x")   # None
+    tx.insert("events", {"kind": "birthday", "user": "team8x"})           # "01a1cbc3-7cb6-7000-ae30-ffcec85178e3"
 
-db.get("users:m00001")
+db.get("users:team8x")
 # {"age": 32, "city": "M-001", "name": "M00001"}
 
 db.close()

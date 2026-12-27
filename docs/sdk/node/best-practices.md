@@ -1,6 +1,6 @@
 # Node.js and Bun best practices
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ## Ingest a batch and stream a report
 

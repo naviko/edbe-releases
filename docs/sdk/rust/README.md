@@ -1,6 +1,6 @@
 # Rust SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Aggregate a batch of sensor readings](best-practices.md)
 
@@ -13,14 +13,14 @@ In `Cargo.toml`:
 
 ```toml
 [dependencies]
-edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.9" }
+edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.10" }
 ```
 
-Or download `edbe-rust-0.1.9.tar.gz` from the releases, unpack it, and use the folder:
+Or download `edbe-rust-0.1.10.tar.gz` from the releases, unpack it, and use the folder:
 
 ```toml
 [dependencies]
-edbe = { path = "edbe-rust-0.1.9" }
+edbe = { path = "edbe-rust-0.1.10" }
 ```
 
 Requirements: Rust 2021 edition, 64-bit Linux or macOS. The crate has no dependencies.
@@ -49,12 +49,12 @@ fn main() -> edbe::Result<()> {
     let db = Database::open("app.edbe")?;
 
     // Explicit ids: the address collection:id, created or replaced.
-    db.put("users:m00001", r#"{"name":"M00001","city":"M-001","age":31}"#)?;   // ()
+    db.put("users:r4nd8", r#"{"name":"M00001","city":"M-001","age":31}"#)?;   // ()
 
     // Generated ids: INSERT returns the new record's id as a row. An ID INTEGER collection
     // counts up; the default is a UUIDv7. A reference to a record stores the bare id.
     db.execute("CREATE COLLECTION projects ID INTEGER;", &[])?;   // ()
-    db.query("INSERT INTO projects (doc) VALUES (?)", &[Value::Json(r#"{"name":"Docs","owner":"m00001"}"#)])?;
+    db.query("INSERT INTO projects (doc) VALUES (?)", &[Value::Json(r#"{"name":"Docs","owner":"r4nd8"}"#)])?;
     // [{"id":1}]
 
     // Queries return their rows, each value as what the record holds; ? binds the parameters
@@ -69,28 +69,28 @@ fn main() -> edbe::Result<()> {
     // [{"id":"a02"}]
 
     // Relations are edges between addresses; a traversal follows them.
-    db.query("LINK users:m00001 ->owns-> ?", &["projects:1".into()])?;   // []
-    db.query("SELECT name FROM users:m00001->owns", &[])?;
+    db.query("LINK users:r4nd8 ->owns-> ?", &["projects:1".into()])?;   // []
+    db.query("SELECT name FROM users:r4nd8->owns", &[])?;
     // [{"name":"Docs"}]
 
     // get takes the address and returns the record as GET does, with its id; None when absent.
-    db.get("projects:1")?;   // Some({"id":1,"name":"Docs","owner":"m00001"})
+    db.get("projects:1")?;   // Some({"id":1,"name":"Docs","owner":"r4nd8"})
     db.get("projects:2")?;   // None
 
     // Lookups on id take the bare id, so a reference field joins directly.
-    db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", &["m00001".into()])?;
+    db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", &["r4nd8".into()])?;
     // [{"p.name":"Docs"}]
 
     // Several writes, one commit. A transaction dropped without commit rolls back,
     // so a ? that returns early leaves nothing behind.
     let tx = db.begin(true)?;
-    tx.query("UPDATE users SET age = age + 1 WHERE id = ?", &["m00001".into()])?;   // [{"affected":1}]
-    tx.query("INSERT INTO events (doc) VALUES (?)", &[Value::Json(r#"{"kind":"birthday","user":"m00001"}"#)])?;
+    tx.query("UPDATE users SET age = age + 1 WHERE id = ?", &["r4nd8".into()])?;   // [{"affected":1}]
+    tx.query("INSERT INTO events (doc) VALUES (?)", &[Value::Json(r#"{"kind":"birthday","user":"r4nd8"}"#)])?;
     // [{"id":"01a1d6d0-2324-7000-8951-cba4f8261913"}]
     tx.commit()?;   // ()
 
-    db.get("users:m00001")?;
-    // Some({"id":"m00001","age":32,"city":"M-001","name":"M00001"})
+    db.get("users:r4nd8")?;
+    // Some({"id":"r4nd8","age":32,"city":"M-001","name":"M00001"})
     Ok(())
 }   // db is dropped here, which closes it
 ```
@@ -210,8 +210,8 @@ db.query_as::<i64>("SELECT name FROM users", &[])
 ## Version
 
 ```rust
-edbe::version()       // "0.1.9"
-edbe::abi_version()   // (1, 12)
+edbe::version()       // "0.1.10"
+edbe::abi_version()   // (1, 13)
 ```
 
 ## Next

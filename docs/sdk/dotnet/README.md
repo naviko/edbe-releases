@@ -1,6 +1,6 @@
 # .NET SDK
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 [Best practices · Save and load a game region](best-practices.md)
 
@@ -24,20 +24,20 @@ of a type of yours; `Insert` returns the new record's id
 as a `RecordId` (it converts to `string`, and is a number in an `ID INTEGER` collection);
 `Execute`, `Put` and `Delete` return nothing. Generated UUIDs differ on every run.
 
-Two spellings of a record matter throughout: its **address** `collection:id` (`users:m00001`),
+Two spellings of a record matter throughout: its **address** `collection:id` (`users:p82x5z`),
 which is what `Get`, `Put`, `Delete`, `LINK`, traversals and `SetPrincipal` take, and its
-**id** (`m00001`), which is what the `id` column of every row holds, what `Insert` returns and
+**id** (`p82x5z`), which is what the `id` column of every row holds, what `Insert` returns and
 what `WHERE id = ?` compares against.
 
 ## Install
 
 Download the .NET package for your platform from
-[edbe 0.1.9](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9).
+[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
 For example, on x64 Linux run these commands in the project directory.
 
 ```sh
-tar xzf edbe-dotnet-0.1.9-linux_amd64.tar.gz
-dotnet add package Edbe --source ./edbe-dotnet-0.1.9-linux_amd64
+tar xzf edbe-dotnet-0.1.10-linux_amd64.tar.gz
+dotnet add package Edbe --source ./edbe-dotnet-0.1.10-linux_amd64
 ```
 
 ```csharp
@@ -66,11 +66,11 @@ using Edbe;
 using var db = new Database("app.edbe");
 
 // Explicit ids: the address collection:id, created or replaced.
-db.Put("users:m00001", new { name = "M00001", city = "M-001", age = 31 });
+db.Put("users:p82x5z", new { name = "M00001", city = "M-001", age = 31 });
 
 // Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 // A reference to a record in a fixed collection stores the bare id.
-string project = db.Insert("projects", new { name = "Docs", owner = "m00001" });
+string project = db.Insert("projects", new { name = "Docs", owner = "p82x5z" });
 // project == "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
 // Query returns rows: values by column name, as the types they are. Each ? binds one argument in order.
@@ -80,30 +80,30 @@ string name = rows[0].Get<string>("name");    // "M00001"
 
 // Query<T> fills a type of yours by column name: record User(string Id, string Name, string City, int Age);
 List<User> users = db.Query<User>("SELECT * FROM users WHERE city = ?", "M-001");
-// [ User { Id = m00001, Name = M00001, City = M-001, Age = 31 } ]
+// [ User { Id = p82x5z, Name = M00001, City = M-001, Age = 31 } ]
 
 // PUT and INSERT return the record's id as a row.
 db.Query("PUT users:a02 {\"name\":\"A02\",\"city\":\"M-001\"};");
 // [ { "id": "a02" } ]
 
 // Relations are edges; a traversal follows them. LINK takes addresses.
-db.Execute("LINK users:m00001 ->owns-> ?", $"projects:{project}");
-db.Query("SELECT name FROM users:m00001->owns");
+db.Execute("LINK users:p82x5z ->owns-> ?", $"projects:{project}");
+db.Query("SELECT name FROM users:p82x5z->owns");
 // [ { "name": "Docs" } ]
 
 // Records come back with their id; null when absent. Get takes the address.
 db.Get($"projects:{project}");
-// { "id": "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", "name": "Docs", "owner": "m00001" }
+// { "id": "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", "name": "Docs", "owner": "p82x5z" }
 
 // Several writes, one commit. WHERE id = ? compares the bare id.
 using (var tx = db.Begin())
 {
-    tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001");
-    tx.Insert("events", new { kind = "birthday", user = "m00001" });   // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"
+    tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "p82x5z");
+    tx.Insert("events", new { kind = "birthday", user = "p82x5z" });   // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"
     tx.Commit();                       // without it, Dispose rolls back
 }
-db.Get("users:m00001");
-// { "id": "m00001", "age": 32, "city": "M-001", "name": "M00001" }
+db.Get("users:p82x5z");
+// { "id": "p82x5z", "age": 32, "city": "M-001", "name": "M00001" }
 ```
 
 `Get` and `SELECT *` list a record's fields in name order, after `id`.

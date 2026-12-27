@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 Complete Node programs. Each assumes `const { Database } = require("edbe")` and
 shows the exact values the calls return.

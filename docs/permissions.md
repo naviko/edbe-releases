@@ -1,6 +1,6 @@
 # Permissions
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 edbe can restrict what a connection may read and write: which collections, which fields, and
 which records. Use it to run untrusted or user-facing queries safely, to build multi-tenant

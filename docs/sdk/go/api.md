@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.9 (Alpha)**
+**edbe 0.1.10 (Alpha)**
 
 ```go
 import edbe "github.com/naviko/edbe-releases/go"
@@ -513,8 +513,8 @@ decodes them from it ([rows and values](#rows-and-values)).
 | `db.Query("EXPLAIN SELECT ...")` | rows | how a query would be answered ([diagnostics](../../query-language.md#diagnostics)) |
 | `db.Query("SHOW COLLECTION invoices;")` | rows | `[map[definition:map[fields:[] id:map[kind:integer start:100] indexes:[] name:invoices strict:false]]]` |
 | `db.Close()` | `error` | Finalizes idle prepared statements and closes the handle. Returns `nil` if already closed. An active call, transaction or reader can return `DB_ERR_BUSY`. Finish the work and retry. The database stays usable, but statements already finalized stay closed. Calls on a closed database return `DB_ERR_INVALID_ARG`. |
-| `edbe.Version()` | `string` | the engine's version, `"0.1.9"` (`""` when the library cannot load) |
-| `edbe.ABIVersion()` | `(major, minor int)` | the engine's C ABI version, `1, 12` |
+| `edbe.Version()` | `string` | the engine's version, `"0.1.10"` (`""` when the library cannot load) |
+| `edbe.ABIVersion()` | `(major, minor int)` | the engine's C ABI version, `1, 13` |
 | `edbe.Backend()` | `string` | `"static"` (linked with cgo) or `"purego"` |
 
 ## Tx
