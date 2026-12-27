@@ -10,7 +10,7 @@ that returns rows from a write (`PUT`, `INSERT`, `UPDATE`, `DELETE FROM`) commit
 see the rows.
 
 ```js
-db.put("users:morgan", { name: "Morgan" });     // committed; undefined
+db.put("users:m00001", { name: "M00001" });     // committed; undefined
 db.insert("events", { kind: "login" });         // committed; "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 ```
 
@@ -21,9 +21,9 @@ throws, then rethrows. `fn` must be synchronous (no `await` inside).
 
 ```js
 const total = db.transaction((tx) => {
-  tx.insert("orders", { user: "morgan", total: 10 });    // `user` holds the user's id
-  tx.insert("orders", { user: "morgan", total: 25 });
-  return tx.query("SELECT SUM(total) AS t FROM orders WHERE user = ?", ["morgan"])[0].t;
+  tx.insert("orders", { user: "m00001", total: 10 });    // `user` holds the user's id
+  tx.insert("orders", { user: "m00001", total: 25 });
+  return tx.query("SELECT SUM(total) AS t FROM orders WHERE user = ?", ["m00001"])[0].t;
 });
 // total === 35
 ```
@@ -34,7 +34,7 @@ transaction holds the writer slot until the process exits.
 ```js
 const tx = db.begin();            // "write" by default
 try {
-  tx.execute('PUT users:morgan {"name":"Morgan"};');   // undefined
+  tx.execute('PUT users:m00001 {"name":"M00001"};');   // undefined
   tx.commit();                                         // undefined
 } catch (e) {
   tx.rollback();
@@ -91,7 +91,7 @@ transaction.
 ```js
 const r = db.begin("read");
 const count = r.query("SELECT COUNT(*) AS n FROM orders")[0].n;   // 2
-db.insert("orders", { user: "ana", total: 5 });                    // commits outside the snapshot
+db.insert("orders", { user: "a02", total: 5 });                    // commits outside the snapshot
 const sum = r.query("SELECT SUM(total) AS t FROM orders")[0].t;   // 35: the new order is not seen
 r.rollback();                                                      // undefined
 ```
@@ -118,8 +118,8 @@ to one already open. The usual pattern for a request handler: set both, run the 
 work in one transaction, clear both.
 
 ```js
-// `user` is the end user's address, "users:morgan"; policies see it as @principal and its
-// bare id "morgan" as @principal.id.
+// `user` is the end user's address, "users:m00001"; policies see it as @principal and its
+// bare id "m00001" as @principal.id.
 function withUser(user, fn) {
   db.setLabel("app");
   db.setPrincipal(user);

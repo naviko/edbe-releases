@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 A collection holds any JSON by default. Declare fields when you want the database to enforce
 the shape of your data: types, required fields, defaults, checks, unique values and
 references to other records. Every write is checked, from SQL and from every SDK method, and a
@@ -23,10 +25,10 @@ CREATE COLLECTION users ID INTEGER STRICT (
 );
 -- (no rows)
 
-INSERT INTO users (doc) VALUES ({"name":"Ada","email":"ada@example.com"});
+INSERT INTO users (doc) VALUES ({"name":"A01","email":"a01@example.invalid"});
 -- {"id":1}
 SELECT id, name, age FROM users;
--- {"id":1,"name":"Ada","age":0}
+-- {"id":1,"name":"A01","age":0}
 ```
 
 A field is a path and a type. Nested paths such as `address.zip` declare fields inside an
@@ -71,18 +73,18 @@ CREATE COLLECTION members ID INTEGER STRICT (
   age   INTEGER CHECK (age >= 0)
 );
 -- (no rows)
-INSERT INTO members (doc) VALUES ({"name":"Ada","email":"ada@example.com"});
+INSERT INTO members (doc) VALUES ({"name":"A01","email":"a01@example.invalid"});
 -- {"id":1}
 
-INSERT INTO members (doc) VALUES ({"email":"bo@example.com"});
+INSERT INTO members (doc) VALUES ({"email":"b2@example.invalid"});
 -- error: DB_ERR_CONSTRAINT: constraint: members.name must not be null
-INSERT INTO members (doc) VALUES ({"name":"Bo","age":-1});
+INSERT INTO members (doc) VALUES ({"name":"B2","age":-1});
 -- error: DB_ERR_CONSTRAINT: constraint: members.age fails CHECK (age >= 0)
-INSERT INTO members (doc) VALUES ({"name":"Bo","age":"old"});
+INSERT INTO members (doc) VALUES ({"name":"B2","age":"old"});
 -- error: DB_ERR_CONSTRAINT: constraint: members.age must be INTEGER
-INSERT INTO members (doc) VALUES ({"name":"Bo","nick":"b"});
+INSERT INTO members (doc) VALUES ({"name":"B2","nick":"b"});
 -- error: DB_ERR_CONSTRAINT: constraint: members.nick is not a declared field (STRICT)
-INSERT INTO members (doc) VALUES ({"name":"Bo","email":"ada@example.com"});
+INSERT INTO members (doc) VALUES ({"name":"B2","email":"a01@example.invalid"});
 -- error: DB_ERR_CONFLICT: unique index violation: members_email_key
 ```
 
@@ -114,9 +116,9 @@ CREATE COLLECTION posts ID INTEGER (
 );
 -- (no rows)
 
-INSERT INTO users (doc) VALUES ({"name":"Ada"});      -- {"id":1}
-INSERT INTO users (doc) VALUES ({"name":"Bo"});       -- {"id":2}
-INSERT INTO users (doc) VALUES ({"name":"Cy"});       -- {"id":3}
+INSERT INTO users (doc) VALUES ({"name":"A01"});      -- {"id":1}
+INSERT INTO users (doc) VALUES ({"name":"B2"});       -- {"id":2}
+INSERT INTO users (doc) VALUES ({"name":"C1"});       -- {"id":3}
 PUT tags:howto {"label":"How-to"};                    -- {"id":"howto"}
 
 INSERT INTO posts (doc) VALUES ({"title":"Hello","author":1,"editors":[2,3],"tag":"howto"});
@@ -161,7 +163,7 @@ CREATE COLLECTION posts ID INTEGER (
   tag     REF tags
 );
 -- (no rows)
-INSERT INTO users (doc) VALUES ({"name":"Ada"});             -- {"id":1}
+INSERT INTO users (doc) VALUES ({"name":"A01"});             -- {"id":1}
 INSERT INTO posts (doc) VALUES ({"title":"Hello","author":1});   -- {"id":1}
 
 INSERT INTO posts (doc) VALUES ({"title":"Bad","author":9});
@@ -210,9 +212,9 @@ CREATE COLLECTION posts ID INTEGER (
   tag     REF tags
 );
 -- (no rows)
-INSERT INTO users (doc) VALUES ({"name":"Ada"});      -- {"id":1}
-INSERT INTO users (doc) VALUES ({"name":"Bo"});       -- {"id":2}
-INSERT INTO users (doc) VALUES ({"name":"Cy"});       -- {"id":3}
+INSERT INTO users (doc) VALUES ({"name":"A01"});      -- {"id":1}
+INSERT INTO users (doc) VALUES ({"name":"B2"});       -- {"id":2}
+INSERT INTO users (doc) VALUES ({"name":"C1"});       -- {"id":3}
 PUT tags:howto {"label":"How-to"};                    -- {"id":"howto"}
 INSERT INTO posts (doc) VALUES ({"title":"Hello","author":1,"editors":[2,3],"tag":"howto"});
 -- {"id":1}
@@ -249,7 +251,7 @@ SELECT id, title, parent FROM posts;
 ```sql
 DELETE users:2;                                       -- (no rows)
 SELECT count(*) AS n FROM posts;                      -- {"n":0}
-SELECT id, name FROM users;                           -- {"id":1,"name":"Ada"}
+SELECT id, name FROM users;                           -- {"id":1,"name":"A01"}
 ```
 
 Each action fits one kind of field, and a declaration that mixes them is refused with
@@ -279,7 +281,7 @@ CREATE COLLECTION payments ID INTEGER (
   amount   NUMBER
 );
 -- (no rows)
-INSERT INTO customers (doc) VALUES ({"name":"Zenith"});               -- {"id":1}
+INSERT INTO customers (doc) VALUES ({"name":"Org002"});               -- {"id":1}
 INSERT INTO orders (doc) VALUES ({"customer":1,"total":5});           -- {"id":1}
 INSERT INTO payments (doc) VALUES ({"order":1,"amount":5});           -- {"id":1}
 
@@ -378,9 +380,9 @@ CREATE COLLECTION posts ID INTEGER (
   parent  REF posts ON DELETE SET NULL
 );
 -- (no rows)
-INSERT INTO users (doc) VALUES ({"name":"Ada","team":"core"});        -- {"id":1}
-INSERT INTO users (doc) VALUES ({"name":"Bo","team":"docs"});         -- {"id":2}
-INSERT INTO users (doc) VALUES ({"name":"Cy","team":"core"});         -- {"id":3}
+INSERT INTO users (doc) VALUES ({"name":"A01","team":"core"});        -- {"id":1}
+INSERT INTO users (doc) VALUES ({"name":"B2","team":"docs"});         -- {"id":2}
+INSERT INTO users (doc) VALUES ({"name":"C1","team":"core"});         -- {"id":3}
 INSERT INTO posts (doc) VALUES ({"title":"Hello","author":1,"editors":[2,3]});   -- {"id":1}
 INSERT INTO posts (doc) VALUES ({"title":"Reply","author":2,"parent":1,"editors":[1]});
 -- {"id":2}
@@ -402,12 +404,12 @@ A join in either direction, and a collection joined to itself:
 
 ```sql
 SELECT p.title, u.name FROM posts p JOIN users u ON u.id = p.author ORDER BY p.id;
--- {"p.title":"Hello","u.name":"Ada"}
--- {"p.title":"Reply","u.name":"Bo"}
--- {"p.title":"Notes","u.name":"Ada"}
+-- {"p.title":"Hello","u.name":"A01"}
+-- {"p.title":"Reply","u.name":"B2"}
+-- {"p.title":"Notes","u.name":"A01"}
 
 SELECT u.name, p.title FROM users u JOIN posts p ON p.author = u.id WHERE u.team = 'docs';
--- {"u.name":"Bo","p.title":"Reply"}
+-- {"u.name":"B2","p.title":"Reply"}
 
 SELECT c.title, p.title AS parent FROM posts p JOIN posts c ON c.parent = p.id ORDER BY c.id;
 -- {"c.title":"Reply","parent":"Hello"}
@@ -418,13 +420,13 @@ Subqueries: who has no post, how many posts each user has, the posts of a team:
 
 ```sql
 SELECT name FROM users u WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = u.id);
--- {"name":"Cy"}
+-- {"name":"C1"}
 
 SELECT u.name, (SELECT count(*) FROM posts p WHERE p.author = u.id) AS posts
 FROM users u ORDER BY u.id;
--- {"u.name":"Ada","posts":2}
--- {"u.name":"Bo","posts":1}
--- {"u.name":"Cy","posts":0}
+-- {"u.name":"A01","posts":2}
+-- {"u.name":"B2","posts":1}
+-- {"u.name":"C1","posts":0}
 
 SELECT title FROM posts WHERE author IN (SELECT id FROM users WHERE team = 'core') ORDER BY id;
 -- {"title":"Hello"}
@@ -443,9 +445,9 @@ SELECT id, title FROM posts WHERE editors IN (SELECT id FROM users WHERE team = 
 
 SELECT u.name FROM users u
 WHERE EXISTS (SELECT 1 FROM posts p WHERE any(p.editors, '=', u.id)) ORDER BY u.name;
--- {"u.name":"Ada"}
--- {"u.name":"Bo"}
--- {"u.name":"Cy"}
+-- {"u.name":"A01"}
+-- {"u.name":"B2"}
+-- {"u.name":"C1"}
 ```
 
 Create an index, as for any field, when a query needs more than "which records name this
@@ -467,9 +469,9 @@ fails naming the first record that breaks the rule, and changes nothing.
 ```sql
 CREATE COLLECTION teams ID STRING (name TEXT);        -- (no rows)
 PUT teams:core {"name":"Core"};                       -- {"id":"core"}
-PUT members:m1 {"name":"Ada","team":"core"};          -- {"id":"m1"}
-PUT members:m2 {"name":"Bo","team":"ghost"};          -- {"id":"m2"}
-PUT members:m3 {"name":"Cy"};                         -- {"id":"m3"}
+PUT members:m1 {"name":"A01","team":"core"};          -- {"id":"m1"}
+PUT members:m2 {"name":"B2","team":"ghost"};          -- {"id":"m2"}
+PUT members:m3 {"name":"C1"};                         -- {"id":"m3"}
 
 ALTER COLLECTION members ADD FIELD team REF teams ON DELETE SET NULL;
 -- error: DB_ERR_CONSTRAINT: constraint: members.team references teams:ghost, which does not exist (record members:m2)
@@ -526,19 +528,19 @@ the statement fails, names the record, and changes nothing.
 
 ```sql
 CREATE COLLECTION accounts ID INTEGER (name TEXT, email TEXT);                  -- (no rows)
-INSERT INTO accounts (doc) VALUES ({"name":"Ada","email":"ada@example.com"});   -- {"id":1}
-INSERT INTO accounts (doc) VALUES ({"email":"bo@example.com","nick":"bo"});     -- {"id":2}
+INSERT INTO accounts (doc) VALUES ({"name":"A01","email":"a01@example.invalid"});   -- {"id":1}
+INSERT INTO accounts (doc) VALUES ({"email":"b2@example.invalid","nick":"b2"});     -- {"id":2}
 
 ALTER COLLECTION accounts ADD FIELD plan TEXT NOT NULL DEFAULT 'free';          -- (no rows)
 SELECT id, name, plan FROM accounts ORDER BY id;
--- {"id":1,"name":"Ada","plan":"free"}
+-- {"id":1,"name":"A01","plan":"free"}
 -- {"id":2,"name":null,"plan":"free"}
 
 ALTER COLLECTION accounts ALTER FIELD email SET UNIQUE;                         -- (no rows)
 
 ALTER COLLECTION accounts ALTER FIELD name SET NOT NULL;
 -- error: DB_ERR_CONSTRAINT: constraint: accounts.name must not be null (record accounts:2)
-UPDATE accounts SET name = 'Bo' WHERE id = 2;                                   -- {"affected":1}
+UPDATE accounts SET name = 'B2' WHERE id = 2;                                   -- {"affected":1}
 ALTER COLLECTION accounts ALTER FIELD name SET NOT NULL;                        -- (no rows)
 
 ALTER COLLECTION accounts ALTER FIELD plan SET CHECK (plan = 'team');

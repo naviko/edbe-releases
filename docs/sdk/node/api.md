@@ -48,8 +48,8 @@ the placeholders in order.
 
 ```js
 db.execute("CREATE COLLECTION invoices ID INTEGER;");
-db.execute('PUT users:morgan {"name":"Morgan"};');                       // the {"id"} row is discarded
-db.execute("UPDATE users SET age = ? WHERE id = ?", [32, "morgan"]);   // the id, not the address
+db.execute('PUT users:m00001 {"name":"M00001"};');                       // the {"id"} row is discarded
+db.execute("UPDATE users SET age = ? WHERE id = ?", [32, "m00001"]);   // the id, not the address
 db.execute("BEGIN; DELETE users:old; DELETE users:older; COMMIT;");   // a script
 ```
 
@@ -64,36 +64,36 @@ when it returns none (a `DELETE` by key, a DDL statement, a query that matches n
 changed.
 
 ```js
-db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", ["Miami"]);
-// [ { name: "Morgan", age: 32 }, { name: "Ana", age: 27 } ]
+db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", ["M-001"]);
+// [ { name: "M00001", age: 32 }, { name: "A02", age: 27 } ]
 
 db.query('PUT projects {"name":"Docs"};');
 // [ { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10" } ]
 
-db.query("UPDATE users SET age = 32 WHERE id = 'morgan';");
+db.query("UPDATE users SET age = 32 WHERE id = 'm00001';");
 // [ { affected: 1 } ]
 
 db.query("UPDATE users SET age = 32 WHERE id = 'nobody';");
 // [ { affected: 0 } ]
 
-db.query("GET users:morgan;");
-// [ { id: "morgan", age: 32, city: "Miami", name: "Morgan" } ]
+db.query("GET users:m00001;");
+// [ { id: "m00001", age: 32, city: "M-001", name: "M00001" } ]
 
 db.query("GET users:nobody;");
 // []
 
-db.query("SELECT id, collection FROM users WHERE id = ?", ["morgan"]);
-// [ { id: "morgan", collection: "users" } ]
+db.query("SELECT id, collection FROM users WHERE id = ?", ["m00001"]);
+// [ { id: "m00001", collection: "users" } ]
 
-db.query("SELECT name, email FROM users WHERE id = ?", ["ana"]);
-// [ { name: "Ana", email: null } ]            a field the record does not have is null
+db.query("SELECT name, email FROM users WHERE id = ?", ["a02"]);
+// [ { name: "A02", email: null } ]            a field the record does not have is null
 
 db.query("SELECT COUNT(*) AS n FROM users");
 // [ { n: 2 } ]
 
-db.query("EXPLAIN SELECT name FROM users WHERE city = 'Tampa';");
+db.query("EXPLAIN SELECT name FROM users WHERE city = 'T-001';");
 // [ { depth: 0, operator: "Project", detail: "name", est_rows: 1 },
-//   { depth: 1, operator: "Filter", detail: "city = 'Tampa'", est_rows: 1 },
+//   { depth: 1, operator: "Filter", detail: "city = 'T-001'", est_rows: 1 },
 //   { depth: 2, operator: "CollectionScan", detail: "users", est_rows: 2 } ]
 ```
 
@@ -110,7 +110,7 @@ The record as an object with `id` and its top-level fields, or `null` when the a
 number in an `ID INTEGER` collection. A malformed address (no `:`) throws `DB_ERR_INVALID_ARG`.
 
 ```js
-db.get("users:morgan");    // { id: "morgan", age: 32, city: "Miami", name: "Morgan" }
+db.get("users:m00001");    // { id: "m00001", age: 32, city: "M-001", name: "M00001" }
 db.get("invoices:100");    // { id: 100, total: 10 }
 db.get("users:nobody");    // null
 ```
@@ -124,14 +124,14 @@ document that breaks a declared rule, or names a record that does not exist in a
 throws `DB_ERR_CONSTRAINT`.
 
 ```js
-db.put("users:morgan", { name: "Morgan", city: "Miami" });   // undefined
+db.put("users:m00001", { name: "M00001", city: "M-001" });   // undefined
 ```
 
 A document that is not an object (an array, a number) is stored and read back as
 `{ id, value }`: `db.put("lists:1", [1, 2])` then `db.get("lists:1")` returns
 `{ id: "1", value: [ 1, 2 ] }`. Given only a collection name, `put("projects", doc)` inserts
 under a generated id and returns `undefined`; use `insert` to get the id. To see the id as a
-row use `query('PUT address {...}')`, which returns `[ { id: "morgan" } ]` for the write above.
+row use `query('PUT address {...}')`, which returns `[ { id: "m00001" } ]` for the write above.
 
 ### insert(collection, doc)
 
@@ -173,7 +173,7 @@ to release it sooner.
 
 ```js
 const byCity = db.prepare("SELECT name FROM users WHERE city = ? ORDER BY name");
-byCity.all(["Miami"]);      // [ { name: "Ana" }, { name: "Morgan" } ]
+byCity.all(["M-001"]);      // [ { name: "A02" }, { name: "M00001" } ]
 byCity.get(["Nowhere"]);    // null
 byCity.finalize();          // undefined
 ```
@@ -222,7 +222,7 @@ else the handle is running.
 ```js
 const rows = await db.queryAsync("SELECT COUNT(*) AS n FROM users");
 // rows === [ { n: 2 } ]
-await db.executeAsync('PUT users:ana {"name":"Ana"};');   // resolves to undefined
+await db.executeAsync('PUT users:a02 {"name":"A02"};');   // resolves to undefined
 ```
 
 - Reads run beside each other and beside a write, each on its own snapshot.
@@ -244,10 +244,8 @@ await report;          // rejects: EdbeError DB_ERR_INTERRUPTED
 A script that opens its own transaction (`BEGIN; ...; COMMIT;`) runs as it stands, on the
 handle. Async calls do not join a `BEGIN` left open on the handle by `execute`.
 
-One awaited call is a trip to a background thread and back: about 35 µs for a read by id
-that `query` answers in 3. Use `query` for a read by id and the promise forms for a query
-that takes long, or for many calls at once (64 reads by id under way together take 6 µs
-each).
+Use synchronous calls for short operations when blocking the caller is acceptable.
+Choose the promise forms for long queries or concurrent requests.
 
 ### insertAsync(collection, doc, options?) / executeManyAsync(sql, rows, options?)
 
@@ -299,8 +297,7 @@ await rows.return();    // { value: undefined, done: true }
 await rows.next();      // { value: undefined, done: true }
 ```
 
-`queryAsync` builds every row object at once on the event loop: fine for a page, a pause of
-about 50 ms per 100,000 rows. Use `iterate` for results of that size.
+`queryAsync` builds the whole array on the event loop. Use `iterate` for large results.
 
 ### interrupt()
 
@@ -319,18 +316,18 @@ transactions begun afterwards, not to one already open. See the
 
 The address (`collection:id`) of the acting end user. Row-level policies see it as
 `@principal` (the address itself), `@principal.id` (the bare id, typed like the collection's
-ids: `"morgan"`, or `7` for `ID INTEGER`), `@principal.collection` (`"users"`) and
+ids: `"m00001"`, or `7` for `ID INTEGER`), `@principal.collection` (`"users"`) and
 `@principal.<field>` (a field of that record, `@principal.org`). A reference field that
 stores a user's id is compared with `@principal.id`. `null` clears it. `getPrincipal()`
 returns the address or `null`.
 
 ```js
-db.put("posts:1", { owner: "morgan", title: "Hello", public: false });   // undefined
-db.put("posts:2", { owner: "ana", title: "Draft", public: false });      // undefined
+db.put("posts:1", { owner: "m00001", title: "Hello", public: false });   // undefined
+db.put("posts:2", { owner: "a02", title: "Draft", public: false });      // undefined
 db.execute("GRANT SELECT ON posts TO app WHERE owner = @principal.id OR public = true;");
 db.setLabel("app");                      // undefined
-db.setPrincipal("users:morgan");         // undefined
-db.getPrincipal();                       // "users:morgan"
+db.setPrincipal("users:m00001");         // undefined
+db.getPrincipal();                       // "users:m00001"
 db.query("SELECT title FROM posts");     // [ { title: "Hello" } ]
 db.get("posts:2");                       // null
 db.setLabel(null);
@@ -473,7 +470,7 @@ transaction's own message, even while other transactions run on the same `Databa
 ```js
 const tx = db.begin();
 try {
-  tx.execute('PUT users:morgan {"name":"Morgan"};');
+  tx.execute('PUT users:m00001 {"name":"M00001"};');
   tx.query("SELECT COUNT(*) AS n FROM users");      // [ { n: 1 } ]  sees its own write
   tx.commit();
 } catch (e) {
@@ -507,7 +504,7 @@ writes of the handle wait for it, a synchronous write on the handle throws `DB_E
 
 ```js
 const tx = await db.beginAsync();
-await tx.execute('PUT users:morgan {"name":"Morgan"};');     // undefined
+await tx.execute('PUT users:m00001 {"name":"M00001"};');     // undefined
 await tx.query("SELECT COUNT(*) AS n FROM users");            // [ { n: 1 } ]
 await tx.commit();                                            // undefined
 ```
@@ -521,7 +518,7 @@ duplicate id) leaves it usable for the next one.
 | Method | Returns | Notes |
 | --- | --- | --- |
 | `run(params?)` | `undefined` | execute and discard rows |
-| `allNamed(params)` | row objects | bind by name, e.g. `{ city: "Miami" }` for `:city` |
+| `allNamed(params)` | row objects | bind by name, e.g. `{ city: "M-001" }` for `:city` |
 | `runMany(rows)` | row objects | run each parameter list and return all rows in order: one batch (below). With `bigint` or `Buffer` parameters the SDK runs the lists one by one, still as one batch |
 | `executeMany(rows)` | number | run equal-width parameter lists as typed values and return the count of the records written: one batch (below) |
 | `all(params?)` | array of row objects | every row; `[]` when there are none; a `PUT` or `INSERT` yields `[ { id } ]`, an `UPDATE` or `DELETE FROM` `[ { affected } ]` |
@@ -574,13 +571,13 @@ options?)`, `getAsync`, `runAsync` and `executeManyAsync(rows, options?)`: its t
 
 ```js
 const byCity = db.prepare("SELECT name FROM users WHERE city = ?");
-await byCity.allAsync(["Miami"]);     // [ { name: "Morgan" } ]
+await byCity.allAsync(["M-001"]);     // [ { name: "M00001" } ]
 await byCity.getAsync(["Nowhere"]);   // null
 ```
 
 ## Parameters
 
-Use `db.prepare("SELECT name FROM users WHERE city = :city").allNamed({ city: "Miami" })`
+Use `db.prepare("SELECT name FROM users WHERE city = :city").allNamed({ city: "M-001" })`
 to bind by name. With an array, values bind in order. The first `?` is `params[0]`. `:name`
 placeholders bind by position too, numbered with the `?` placeholders in one count, in order
 of first appearance; a repeated name takes the same value. In a script, each statement numbers its own placeholders from 1. `execute` and `query` with no `params` (or `[]`) on text that holds a
@@ -594,7 +591,7 @@ placeholders past the end are `NULL`.
 | integer number | 64-bit integer (`2.0` is the integer `2`) |
 | other number | double; `NaN` and the infinities are `NULL` |
 | `bigint` | 64-bit integer, exact from -2^63 to 2^64 - 1; one outside that range throws a `RangeError` (`parameter 1: BigInt 18446744073709551616 is out of range (-2^63 to 2^64 - 1)`) |
-| string | string; also ids (`WHERE id = ?` with `"morgan"`, `INSERT INTO c (id, doc) VALUES (?, ?)`) and addresses where the statement takes one (`LINK ? ->t-> ?`, the start of a traversal `FROM ?->owns` or `FROM ?<-owns`) |
+| string | string; also ids (`WHERE id = ?` with `"m00001"`, `INSERT INTO c (id, doc) VALUES (?, ?)`) and addresses where the statement takes one (`LINK ? ->t-> ?`, the start of a traversal `FROM ?->owns` or `FROM ?<-owns`) |
 | `Buffer` | binary bytes |
 | object or array | a JSON document, as `JSON.stringify` writes it: `PUT coll ?`, `INSERT INTO coll (doc) VALUES (?)`, vector arguments to `distance()`. A `Date` binds as its ISO text |
 
@@ -602,8 +599,8 @@ A parameter is a value, never SQL text: it cannot name a collection or a field.
 
 A comparison with `id` is typed by the collection. In an `ID INTEGER` collection
 `WHERE id = ?` finds record 100 when bound the number `100`, and nothing when bound the text
-`"100"`; in a UUID or `ID STRING` collection the id is text (`"morgan"` matches,
-`"users:morgan"` and the number `7` do not). The `id` value of
+`"100"`; in a UUID or `ID STRING` collection the id is text (`"m00001"` matches,
+`"users:m00001"` and the number `7` do not). The `id` value of
 `INSERT INTO c (id, doc) VALUES (?, ?)` and an address may spell the id either way: `7` or
 `"7"`.
 
@@ -615,7 +612,7 @@ is `null`. A document's fields come back in name order, after `id`. `NaN` and th
 in a document you write are stored as `null`.
 
 The `id` column is the record's own id, never its address: a string for UUID and `ID STRING`
-collections (`"morgan"`, `"018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"`), a number for `ID INTEGER`
+collections (`"m00001"`, `"018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"`), a number for `ID INTEGER`
 ones (`100`). The same value is what `insert` returns and what `PUT` / `INSERT` yield in their
 `{ id }` row. `SELECT *` includes `id`; the pseudo-column `collection` (the collection name)
 must be asked for by name. In a query, `id`, `key` (also the record's id) and `collection`
@@ -623,9 +620,9 @@ name the pseudo-columns, never a stored field of that name: read those as `doc.i
 `doc.key`, `doc.collection`. In `SELECT *` the record id replaces a stored `id`.
 
 ```js
-db.put("users:morgan", { name: "Morgan", id: "legacy-7" });          // undefined
-db.query("SELECT * FROM users");                                     // [ { id: "morgan", name: "Morgan" } ]
-db.query("SELECT id, collection, doc.id AS old FROM users");         // [ { id: "morgan", collection: "users", old: "legacy-7" } ]
+db.put("users:m00001", { name: "M00001", id: "legacy-7" });          // undefined
+db.query("SELECT * FROM users");                                     // [ { id: "m00001", name: "M00001" } ]
+db.query("SELECT id, collection, doc.id AS old FROM users");         // [ { id: "m00001", collection: "users", old: "legacy-7" } ]
 ```
 
 `SELECT *` over a join, or several `alias.*`, names each column after its source:

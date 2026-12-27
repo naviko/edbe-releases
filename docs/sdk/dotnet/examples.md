@@ -17,28 +17,28 @@ db.Execute("""
   CREATE INDEX idx_task_status ON tasks(status, due);
 """);
 
-db.Put("users:morgan", new { name = "Morgan", email = "morgan@example.com" });
+db.Put("users:m00001", new { name = "M00001", email = "m00001@example.invalid" });
 
 // owner references a user, so it stores the bare id.
-RecordId t1 = db.Insert("tasks", new { title = "Write docs", status = "open", due = "2026-11-10", owner = "morgan" });
-RecordId t2 = db.Insert("tasks", new { title = "Ship", status = "open", due = "2026-11-12", owner = "morgan" });
+RecordId t1 = db.Insert("tasks", new { title = "Write docs", status = "open", due = "2026-11-10", owner = "m00001" });
+RecordId t2 = db.Insert("tasks", new { title = "Ship", status = "open", due = "2026-11-12", owner = "m00001" });
 // t1 == 1, t2 == 2
 
 db.Query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", "open");
 // [ { "id": 1, "title": "Write docs" }, { "id": 2, "title": "Ship" } ]
 
 db.Query("SELECT t.title, u.name FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?", t1);
-// [ { "t.title": "Write docs", "u.name": "Morgan" } ]
+// [ { "t.title": "Write docs", "u.name": "M00001" } ]
 
 // WHERE id = ? takes the bare id as the collection types it: the RecordId or the number 1
 // finds task 1, the text "1" (a RecordId converted to string, too) finds nothing.
 db.Execute("UPDATE tasks SET status = 'done', done_at = ? WHERE id = ?", "2026-11-09", t1);
 db.Get($"tasks:{t1}");                                                // Get takes the address
-// { "id": 1, "done_at": "2026-11-09", "due": "2026-11-10", "owner": "morgan", "status": "done", "title": "Write docs" }
+// { "id": 1, "done_at": "2026-11-09", "due": "2026-11-10", "owner": "m00001", "status": "done", "title": "Write docs" }
 
 db.Execute("UPDATE tasks SET done_at = NULL WHERE id = ?", t1);    // removes the field
 db.Get($"tasks:{t1}");
-// { "id": 1, "due": "2026-11-10", "owner": "morgan", "status": "done", "title": "Write docs" }
+// { "id": 1, "due": "2026-11-10", "owner": "m00001", "status": "done", "title": "Write docs" }
 
 db.Delete($"tasks:{t2}");
 db.Query("SELECT COUNT(*) AS n FROM tasks");
@@ -52,34 +52,34 @@ is joined. Both are shown; [relationships](../../relationships.md) compares them
 
 ```csharp
 using var db = new Database(":memory:");
-db.Put("users:morgan", new { name = "Morgan" });
-db.Put("users:ana", new { name = "Ana" });
-string acme = db.Insert("companies", new { name = "Acme" });          // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
-string docs = db.Insert("projects", new { name = "Docs", company = acme });   // company holds the bare id
+db.Put("users:m00001", new { name = "M00001" });
+db.Put("users:a02", new { name = "A02" });
+string org1 = db.Insert("companies", new { name = "Org1" });          // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
+string docs = db.Insert("projects", new { name = "Docs", company = org1 });   // company holds the bare id
 // docs == "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"
 
 // LINK takes addresses, so a generated id is prefixed with its collection.
-db.Execute("LINK users:morgan ->works_at-> ?", $"companies:{acme}");
-db.Execute("LINK users:ana ->works_at-> ?", $"companies:{acme}");
-db.Execute("LINK users:morgan ->friend-> users:ana");
-db.Execute("LINK ? ->member-> users:ana", $"projects:{docs}");
+db.Execute("LINK users:m00001 ->works_at-> ?", $"companies:{org1}");
+db.Execute("LINK users:a02 ->works_at-> ?", $"companies:{org1}");
+db.Execute("LINK users:m00001 ->friend-> users:a02");
+db.Execute("LINK ? ->member-> users:a02", $"projects:{docs}");
 
-// who works at Acme: a reverse traversal from an address built at runtime
-db.Query("SELECT name FROM ?<-works_at ORDER BY name", $"companies:{acme}");
-// [ { "name": "Ana" }, { "name": "Morgan" } ]
+// who works at Org1: a reverse traversal from an address built at runtime
+db.Query("SELECT name FROM ?<-works_at ORDER BY name", $"companies:{org1}");
+// [ { "name": "A02" }, { "name": "M00001" } ]
 
-db.Query("SELECT name FROM users:morgan->friend->works_at");            // two hops
-// [ { "name": "Acme" } ]
+db.Query("SELECT name FROM users:m00001->friend->works_at");            // two hops
+// [ { "name": "Org1" } ]
 
-db.Query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'");
+db.Query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'");
 // [ { "p.name": "Docs" } ]
 
-db.Query("SELECT COUNT(*) AS n FROM users:morgan->*");                   // any edge type
+db.Query("SELECT COUNT(*) AS n FROM users:m00001->*");                   // any edge type
 // [ { "n": 2 } ]
 
-db.Delete("users:ana");                                                // removes her edges too
-db.Query($"SELECT name FROM 'companies:{acme}'<-works_at");
-// [ { "name": "Morgan" } ]
+db.Delete("users:a02");                                                // removes her edges too
+db.Query($"SELECT name FROM 'companies:{org1}'<-works_at");
+// [ { "name": "M00001" } ]
 ```
 
 ## 3. Search: full text, similarity, vectors
@@ -98,10 +98,10 @@ db.Query("SELECT title FROM notes WHERE match(body, '\"local database\"') AND an
 // [ { "title": "Backups" } ]
 
 db.Execute("CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;");
-db.Insert("people", new { name = "Jon Smith" });
-db.Insert("people", new { name = "Joan Smyth" });
-db.Query("SELECT name, similar(name, 'jon smith') AS s FROM people WHERE similar(name, 'jon smith') > 0.3 ORDER BY s DESC");
-// [ { "name": "Jon Smith", "s": 1 }, { "name": "Joan Smyth", "s": 0.35294117647058826 } ]
+db.Insert("people", new { name = "J01 S2345" });
+db.Insert("people", new { name = "J0A1 S2Y45" });
+db.Query("SELECT name, similar(name, 'j01 s2345') AS s FROM people WHERE similar(name, 'j01 s2345') > 0.3 ORDER BY s DESC");
+// [ { "name": "J01 S2345", "s": 1 }, { "name": "J0A1 S2Y45", "s": 0.35294117647058826 } ]
 
 db.Execute("CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;");
 db.Insert("docs", new { title = "a", embedding = new[] { 1.0, 0, 0 } });
@@ -134,9 +134,9 @@ db.Execute("""
   GRANT INSERT, UPDATE(title, body), DELETE ON docs TO app WHERE org = @principal.org AND owner = @principal.id;
   GRANT SELECT(name) ON members TO app WHERE org = @principal.org;
 """);
-db.Put("orgs:acme", new { name = "Acme" });
-db.Put("members:morgan", new { name = "Morgan", org = "acme" });
-db.Put("members:zed", new { name = "Zed", org = "other" });
+db.Put("orgs:org1", new { name = "Org1" });
+db.Put("members:m00001", new { name = "M00001", org = "org1" });
+db.Put("members:z01", new { name = "Z01", org = "other" });
 
 // Per request: act as a member. SetPrincipal takes the member's address.
 T AsMember<T>(string memberAddress, Func<T> fn)
@@ -147,18 +147,18 @@ T AsMember<T>(string memberAddress, Func<T> fn)
     finally { db.SetLabel(null); db.SetPrincipal(null); }
 }
 
-string id = AsMember("members:morgan", () => db.Insert("docs", new { org = "acme", owner = "morgan", title = "Plan" }));
+string id = AsMember("members:m00001", () => db.Insert("docs", new { org = "org1", owner = "m00001", title = "Plan" }));
 // id == "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
-AsMember("members:morgan", () => db.Query("SELECT name FROM members"));
-// [ { "name": "Morgan" } ]            Zed is in another org; the policy hides him
+AsMember("members:m00001", () => db.Query("SELECT name FROM members"));
+// [ { "name": "M00001" } ]            Z01 is in another org; the policy hides him
 
-AsMember("members:zed", () => db.Query("SELECT title FROM docs"));
-// []                                nothing from Acme is visible to Zed
+AsMember("members:z01", () => db.Query("SELECT title FROM docs"));
+// []                                nothing from Org1 is visible to Z01
 
 try
 {
-    AsMember("members:zed", () => db.Insert("docs", new { org = "acme", owner = "zed", title = "Spoof" }));
+    AsMember("members:z01", () => db.Insert("docs", new { org = "org1", owner = "z01", title = "Spoof" }));
 }
 catch (EdbeException e)
 {
@@ -167,7 +167,7 @@ catch (EdbeException e)
 
 try
 {
-    AsMember("members:morgan", () => { db.Execute("UPDATE docs SET owner = 'zed' WHERE id = ?", id); return 0; });
+    AsMember("members:m00001", () => { db.Execute("UPDATE docs SET owner = 'z01' WHERE id = ?", id); return 0; });
 }
 catch (EdbeException e)
 {
@@ -228,12 +228,12 @@ db.Execute("""
   );
 """);
 // The id Insert returns is stored as what it is: the number, for an ID INTEGER collection.
-var ada = db.Insert("authors", new { name = "Ada", team = "core" });   // 1
-var bo = db.Insert("authors", new { name = "Bo", team = "docs" });     // 2
-var cy = db.Insert("authors", new { name = "Cy", team = "core" });     // 3
-db.Insert("posts", new { title = "Pages", words = 900, author = ada, editors = new[] { bo, cy } });   // 1
-db.Insert("posts", new { title = "Guides", words = 400, author = bo, editors = new[] { ada } });      // 2
-db.Insert("posts", new { title = "Trees", words = 1500, author = ada });                              // 3
+var a01 = db.Insert("authors", new { name = "A01", team = "core" });   // 1
+var b2 = db.Insert("authors", new { name = "B2", team = "docs" });     // 2
+var c1 = db.Insert("authors", new { name = "C1", team = "core" });     // 3
+db.Insert("posts", new { title = "Pages", words = 900, author = a01, editors = new[] { b2, c1 } });   // 1
+db.Insert("posts", new { title = "Guides", words = 400, author = b2, editors = new[] { a01 } });      // 2
+db.Insert("posts", new { title = "Trees", words = 1500, author = a01 });                              // 3
 
 // A write that names a record that does not exist is refused, and uses up no id.
 try
@@ -247,13 +247,13 @@ catch (EdbeException e)
 }
 
 // Conditions and joins on a reference need no index.
-db.Query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", ada);
+db.Query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", a01);
 // [ { "id": 1, "title": "Pages" }, { "id": 3, "title": "Trees" } ]
 
 db.Query("SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", "docs");
-// [ { "p.title": "Guides", "a.name": "Bo" } ]
+// [ { "p.title": "Guides", "a.name": "B2" } ]
 
-db.Query("SELECT title FROM posts WHERE any(editors, '=', ?)", cy);     // posts that name Cy as an editor
+db.Query("SELECT title FROM posts WHERE any(editors, '=', ?)", c1);     // posts that name C1 as an editor
 // [ { "title": "Pages" } ]
 
 // Subqueries: a set, a test for "has none", and a value per row.
@@ -261,10 +261,10 @@ db.Query("SELECT title FROM posts WHERE author IN (SELECT id FROM authors WHERE 
 // [ { "title": "Pages" }, { "title": "Trees" } ]
 
 db.Query("SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)");
-// [ { "name": "Cy" } ]
+// [ { "name": "C1" } ]
 
 db.Query("SELECT a.name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name");
-// [ { "a.name": "Ada", "posts": 2 }, { "a.name": "Bo", "posts": 1 }, { "a.name": "Cy", "posts": 0 } ]
+// [ { "a.name": "A01", "posts": 2 }, { "a.name": "B2", "posts": 1 }, { "a.name": "C1", "posts": 0 } ]
 
 // A query as a source: totals per author, joined to the authors, largest first.
 db.Query("""
@@ -272,10 +272,10 @@ db.Query("""
   SELECT a.name, t.n, t.words FROM authors a JOIN totals t ON t.author = a.id
   ORDER BY t.words DESC
 """);
-// [ { "a.name": "Ada", "t.n": 2, "t.words": 2400 }, { "a.name": "Bo", "t.n": 1, "t.words": 400 } ]
+// [ { "a.name": "A01", "t.n": 2, "t.words": 2400 }, { "a.name": "B2", "t.n": 1, "t.words": 400 } ]
 
-// ON DELETE: Bo's post goes with Bo, and Bo leaves every editors array.
-db.Delete($"authors:{bo}");
+// ON DELETE: B2's post goes with B2, and B2 leaves every editors array.
+db.Delete($"authors:{b2}");
 db.Query("SELECT id, title, editors FROM posts ORDER BY id");
 // [ { "id": 1, "title": "Pages", "editors": [ 3 ] }, { "id": 3, "title": "Trees", "editors": null } ]
 ```

@@ -11,7 +11,7 @@ returns rows from a write (`PUT`, `INSERT`, `UPDATE`, `DELETE FROM`) commits bef
 the rows.
 
 ```go
-db.Put("users:morgan", map[string]any{"name": "Morgan"})   // nil: committed
+db.Put("users:m00001", map[string]any{"name": "M00001"})   // nil: committed
 db.Insert("events", map[string]any{"kind": "login"})       // 01a1d6d5-6df6-7000-b492-383ffcf873d3, nil: committed
 ```
 
@@ -29,18 +29,18 @@ func addOrders(db *edbe.DB) (int64, error) {
 	}
 	defer tx.Rollback()
 
-	_, err = tx.Insert("orders", map[string]any{"user": "morgan", "total": 10})
+	_, err = tx.Insert("orders", map[string]any{"user": "m00001", "total": 10})
 	// 01a1d6d5-6df6-7001-acb9-d7a7d112ec81, nil
 	if err != nil {
 		return 0, err
 	}
-	_, err = tx.Insert("orders", map[string]any{"user": "morgan", "total": 25})
+	_, err = tx.Insert("orders", map[string]any{"user": "m00001", "total": 25})
 	// 01a1d6d5-6df6-7002-b5da-fdda015e870a, nil
 	if err != nil {
 		return 0, err
 	}
 	type Summary struct{ Total int64 }
-	rows, err := edbe.QueryAs[Summary](tx, "SELECT SUM(total) AS total FROM orders WHERE user = ?", "morgan")
+	rows, err := edbe.QueryAs[Summary](tx, "SELECT SUM(total) AS total FROM orders WHERE user = ?", "m00001")
 	// [{35}], nil
 	if err != nil {
 		return 0, err
@@ -61,12 +61,12 @@ Inside a transaction:
 
   ```go
   tx, _ := db.Begin(true)
-  tx.Put("authors:bo", map[string]any{"name": "Bo"})    // nil
-  tx.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "morgan", map[string]any{})
-  // DB_ERR_EXISTS: record users:morgan exists already
-  tx.Put("authors:cy", map[string]any{"name": "Cy"})    // nil
+  tx.Put("authors:b2", map[string]any{"name": "B2"})    // nil
+  tx.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "m00001", map[string]any{})
+  // DB_ERR_EXISTS: record users:m00001 exists already
+  tx.Put("authors:c1", map[string]any{"name": "C1"})    // nil
   tx.Commit()                                           // nil
-  db.Query("SELECT id FROM authors ORDER BY id")        // [map[id:bo] map[id:cy]], nil
+  db.Query("SELECT id FROM authors ORDER BY id")        // [map[id:b2] map[id:c1]], nil
   ```
 
 - A statement that fails half-way through a write (the disk, memory, or a limit such as the
@@ -122,7 +122,7 @@ transaction.
 
 ```go
 r, _ := db.Begin(false)
-db.Insert("orders", map[string]any{"user": "ana", "total": 5})   // 01a1d6d5-6df6-7003-8277-c464357e5e0f, nil
+db.Insert("orders", map[string]any{"user": "a02", "total": 5})   // 01a1d6d5-6df6-7003-8277-c464357e5e0f, nil
 r.Query("SELECT COUNT(*) AS n FROM orders")                      // [map[n:2]], nil  (the snapshot)
 db.Query("SELECT COUNT(*) AS n FROM orders")                     // [map[n:3]], nil
 r.Put("orders:x", map[string]any{})                              // DB_ERR_READONLY: write statement in a read transaction
@@ -158,7 +158,7 @@ request's user, run the request's work, commit. The principal is a plain string,
 it needs no quoting:
 
 ```go
-func withUser(db *edbe.DB, user string, fn func(tx *edbe.Tx) error) error {   // user: "users:ana"
+func withUser(db *edbe.DB, user string, fn func(tx *edbe.Tx) error) error {   // user: "users:a02"
 	tx, err := db.BeginAs(true, "app", user)
 	if err != nil {
 		return err
@@ -176,14 +176,14 @@ With `GRANT SELECT ON orders TO app WHERE user = @principal.id;`:
 ```go
 type Order struct{ Total int64 }
 var mine []Order
-withUser(db, "users:morgan", func(tx *edbe.Tx) (err error) {
+withUser(db, "users:m00001", func(tx *edbe.Tx) (err error) {
 	mine, err = edbe.QueryAs[Order](tx, "SELECT total FROM orders ORDER BY total")
 	return err
 })                                                     // nil
 fmt.Println(mine)                                      // [{10} {25}]
 
-tx, _ := db.BeginAs(false, "app", "users:ana")
-tx.Query("SELECT user, total FROM orders")             // [map[total:5 user:ana]], nil
+tx, _ := db.BeginAs(false, "app", "users:a02")
+tx.Query("SELECT user, total FROM orders")             // [map[total:5 user:a02]], nil
 tx.Execute("SET LABEL 'x';")                           // DB_ERR_DENIED: SET LABEL / SET PRINCIPAL is not allowed under a label
 tx.SetLabel("")                                        // nil: your code may, a statement may not
 tx.Query("SELECT COUNT(*) AS n FROM orders")           // [map[n:3]], nil

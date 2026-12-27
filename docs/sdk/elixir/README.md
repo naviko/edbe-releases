@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Reserve inventory without overselling](best-practices.md)
+
 The `edbe` package is edbe for Elixir and Erlang: the engine, compiled, inside one NIF library,
 and one module, `Edbe`. Nothing is compiled on install but the package's own Elixir, and the
 package has no dependencies.
@@ -53,15 +55,15 @@ state of the processes that use it. A handle nobody refers to any more is closed
 {:ok, db} = Edbe.open("world.edbe", mode: :fast)
 
 # A record is a document under an id in a collection.
-Edbe.put(db, "people", 123, %{"name" => "Ada", "gold" => 10, "stats" => %{"hp" => 7}})
+Edbe.put(db, "people", 123, %{"name" => "A01", "gold" => 10, "stats" => %{"hp" => 7}})
 # :ok
 Edbe.get(db, "people", 123)
-# {:ok, %{"gold" => 10, "name" => "Ada", "stats" => %{"hp" => 7}}}
+# {:ok, %{"gold" => 10, "name" => "A01", "stats" => %{"hp" => 7}}}
 Edbe.get(db, "people", 999)
 # {:error, %Edbe.Error{code: :not_found, message: "no record people:999", position: nil}}
 
 # Generated ids: a UUID, or the next number in a collection declared ID INTEGER.
-Edbe.insert(db, "people", %{"name" => "Bo", "gold" => 3})
+Edbe.insert(db, "people", %{"name" => "B2", "gold" => 3})
 # {:ok, "01a298ca-bf89-7000-b9ed-2b06ad11b01f"}
 
 # Some fields of a record, the others left as they are.
@@ -70,7 +72,7 @@ Edbe.update(db, "people", 123, %{"gold" => 15, "stats.hp" => 9})
 
 # Statements; each ? takes the parameter at its place.
 Edbe.query(db, "SELECT name, gold FROM people WHERE gold >= ? ORDER BY name", [10])
-# {:ok, [%{"gold" => 15, "name" => "Ada"}]}
+# {:ok, [%{"gold" => 15, "name" => "A01"}]}
 
 # A conditional write says whether it happened: the number of records it changed.
 Edbe.execute(db, "UPDATE people SET gold = gold - ? WHERE id = ? AND gold >= ?", [5, "123", 5])
@@ -105,15 +107,8 @@ names the record `"123"`). `put`, `get`, `update` and `delete` name a record eit
 
 - Queries and commits run on dirty I/O schedulers. Another process can interrupt a query
   even when all dirty I/O schedulers are busy.
-- The way to a dirty scheduler and back costs a call about 2 µs while the scheduler thread the
-  process left stays awake for it. With the VM's scheduler pollset (on by default) one idle
-  scheduler sleeps on file descriptors instead, and a process that happens to run on it pays
-  about 15 µs more for each statement until it moves: a transaction of ten inserts then takes
-  240 µs, not 65, for a third to a half of the time. `+IOs false` turns the pollset off and with it these slow
-  stretches (`ERL_FLAGS="+IOs false"`, `elixir --erl "+IOs false"`, or the release's
-  `vm.args`); the VM then makes more system calls for sockets that are read often, which is
-  what the pollset is there to save. Measured on OTP 25. Whatever the setting, one
-  `execute_many/3` or `batch/2` is one call: ten inserts take 26 µs that way.
+- Use `Edbe.execute_many/3` for repeated writes and `Edbe.batch/2` for a group of
+  operations. Each batch crosses the scheduler boundary once.
 - A handle is shared by any number of processes. Reads run at the same time as each other and
   as the writer, each on its own snapshot of the data: a reader never waits for a writer and
   never sees half of a change.

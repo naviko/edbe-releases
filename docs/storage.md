@@ -31,15 +31,10 @@ const scratch = new Database(":memory:");
 
 ## File format and integrity
 
-EDBE uses file format 2. Each data page records its physical page number
-under its checksum. Links in the tree and free list also carry the low
-32 bits of the expected page version. Reading a page in the wrong slot
-or with a mismatched version returns `DB_ERR_CORRUPT`. Recovery can still
-select an earlier complete commit when the newest commit is incomplete.
-
-These checks have limits. A stale page in the same slot can match if the two
-page versions differ by a multiple of 2³². A consistent rollback of the
-entire file can also go unnoticed. Keep independent backups.
+The engine checks page integrity when reading. A failed check can return
+`DB_ERR_CORRUPT`. Recovery can select an earlier complete commit when the
+newest commit is incomplete. A consistent rollback of the entire file can
+go unnoticed. Keep [independent backups](operations.md#back-up).
 
 ## Durability modes
 
@@ -124,8 +119,8 @@ Keep write transactions short: the writer slot is held until `commit()` or `roll
 
 ```js
 // one consistent view across several queries
-db.put("users:1", { name: "Ada" });                          // undefined
-db.put("users:2", { name: "Bo" });                           // undefined
+db.put("users:1", { name: "A01" });                          // undefined
+db.put("users:2", { name: "B2" });                           // undefined
 db.put("posts:1", { author: "1" });                          // undefined
 
 const tx = db.begin("read");
@@ -157,13 +152,8 @@ Python and C let you change the three memory limits when opening the database.
 | cascade of one delete | 64 levels deep, 1,000,000 records | | `DB_ERR_LIMIT` |
 | text | valid UTF-8 | | `DB_ERR_SYNTAX` for a statement; `DB_ERR_INVALID_ARG` for a parameter, the id of a record being written, a label or a principal |
 
-The file size limit is the engine's own. A file system may end a file sooner (ext4: 16 TiB),
-and a process maps the file as far as it reaches (256 MB at first, then segments that double
-up to 1 TB), so one process cannot read more of it than its address space holds (128 TiB on
-x86-64). A `:memory:` database holds at most
-268,435,456 pages, 1 TiB of 4 KB pages. The tests write and read pages past the first
-terabyte of a file that is otherwise empty; a database with terabytes of records in it has
-not been run.
+The filesystem and the process address space can impose lower limits.
+A `:memory:` database holds at most 268,435,456 pages, or 1 TiB with 4 KB pages.
 
 A process that cannot map all of a file does not open it: `DB_ERR_LIMIT`, `cannot open
 <path>: this process cannot map all of the file (... bytes of it at most, in 256 segments), so
@@ -175,14 +165,9 @@ for a damaged one.
 
 ### Many databases in one process
 
-The engine sets no limit on open databases; the operating system does. An open database
-takes 2 file descriptors (3 in fast mode, as a SQLite database in WAL mode does), about 10
-memory mappings and 256 MB of address space (320 MB in fast mode), of which only the pages
-read take memory. Linux allows a process 65,530 mappings (`vm.max_map_count`), so about 6,000
-open databases, and as many descriptors as `ulimit -n` says: the usual 1,024 end at about
-500 databases, 340 in fast mode. Raise it for more. Measured with 5,000 open at once (four
-collections, two indexes, 500 records each): 154 KB of memory a database, 0.1 ms to open one
-again.
+For many open databases, check the process limit on file descriptors and memory
+mappings. Budget for companion files in each durability mode. Share a handle
+across requests to the same database and close unused handles.
 
 The [query language reference](query-language.md#limits) has the message of each statement
 limit, and [schemas](schemas.md#a-delete-is-held-back-only-by-a-record-that-stays) what to do

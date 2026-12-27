@@ -4,8 +4,8 @@
 //
 //	db, err := edbe.Open("app.edbe")
 //	defer db.Close()
-//	db.Put("users:ada", map[string]any{"name": "Ada", "city": "Oslo"})
-//	rows, err := db.Query("SELECT name FROM users WHERE city = ?", "Oslo")   // [map[name:Ada]]
+//	db.Put("users:a01", map[string]any{"name": "A01", "city": "O-01"})
+//	rows, err := db.Query("SELECT name FROM users WHERE city = ?", "O-01")   // [map[name:A01]]
 //
 // With cgo on (a C toolchain installed, Go's default then) the engine's static library is
 // linked into the program: one binary that loads and writes nothing at run time. With
@@ -246,7 +246,7 @@ type Stmt struct {
 	dec   decoder    // reads the row's nested objects and arrays
 }
 
-// Key is a record address ("users:ada") bound as a key value: what GET, PUT, DELETE and LINK
+// Key is a record address ("users:a01") bound as a key value: what GET, PUT, DELETE and LINK
 // take, and what a traversal starts from.
 type Key string
 
@@ -568,7 +568,7 @@ func (db *DB) Rows(sql string, params ...any) (*Rows, error) {
 	return stmt.rows(params, true)
 }
 
-// Put writes doc at the address key ("users:ada"), created or replaced. doc is anything
+// Put writes doc at the address key ("users:a01"), created or replaced. doc is anything
 // encoding/json encodes, or JSON text as a string, []byte or json.RawMessage; text or bytes
 // that are not JSON are stored as a bytes value.
 func (db *DB) Put(key string, doc any) error {

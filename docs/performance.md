@@ -82,13 +82,13 @@ time of each step. After a large import or deletion, run `ANALYZE;` so the choic
 indexes rests on current statistics.
 
 ```sql
-PUT users:1 {"name":"Morgan","city":"Miami"};         -- {"id":"1"}
-PUT users:2 {"name":"Ana","city":"Tampa"};            -- {"id":"2"}
+PUT users:1 {"name":"M00001","city":"M-001"};         -- {"id":"1"}
+PUT users:2 {"name":"A02","city":"T-001"};            -- {"id":"2"}
 CREATE INDEX users_city ON users(city);               -- (no rows)
 
-EXPLAIN SELECT name FROM users WHERE city = 'Miami';
+EXPLAIN SELECT name FROM users WHERE city = 'M-001';
 -- {"depth":0,"operator":"Project","detail":"name","est_rows":1}
--- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'Miami')","est_rows":1}
+-- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'M-001')","est_rows":1}
 ```
 
 ## Read without holding things up

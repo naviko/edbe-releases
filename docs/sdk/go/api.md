@@ -14,7 +14,7 @@ Use `Rows` to read one row at a time. Either way a value arrives as the type it 
 
 Documents can be Go values that `encoding/json` encodes as objects or JSON text.
 A record is addressed by a string of the form `collection:id` (`Get`,
-`Put`, `Delete` take one); its id on its own (`"morgan"`, `100`) is what the `id` column
+`Put`, `Delete` take one); its id on its own (`"m00001"`, `100`) is what the `id` column
 carries, what `Insert` returns, and what `WHERE id = ?` compares against.
 
 Each comment shows every value the call returns, as `fmt` prints it (`%v`), with `nil` for a
@@ -73,8 +73,8 @@ statements; with parameters they bind to the placeholders ([parameters](#paramet
 
 ```go
 db.Execute("CREATE COLLECTION invoices ID INTEGER START 100;")          // nil
-db.Execute(`PUT users:morgan {"name":"Morgan","city":"Miami","age":31};`) // nil (the id row is discarded)
-db.Execute("UPDATE users SET age = ? WHERE id = ?", 32, "morgan")        // nil; id binds the bare id
+db.Execute(`PUT users:m00001 {"name":"M00001","city":"M-001","age":31};`) // nil (the id row is discarded)
+db.Execute("UPDATE users SET age = ? WHERE id = ?", 32, "m00001")        // nil; id binds the bare id
 db.Execute("BEGIN; PUT a:1 {}; PUT b:1 {}; COMMIT;")                    // nil; a script
 ```
 
@@ -91,26 +91,26 @@ values, so `Query`, `QueryJSON`, `edbe.QueryAs`, and `Execute` with parameters, 
 [prepared statement](#stmt) costs. `Close` releases them.
 
 ```go
-db.Query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "Miami")
-// [map[age:32 name:Morgan] map[age:27 name:Ana]], nil
+db.Query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "M-001")
+// [map[age:32 name:M00001] map[age:27 name:A02]], nil
 
 db.Query(`PUT projects {"name":"Docs"};`)
 // [map[id:01a1d6ce-7312-7000-8437-9cefb4542809]], nil
 
-db.Query("UPDATE users SET age = 32 WHERE id = 'morgan'")
+db.Query("UPDATE users SET age = 32 WHERE id = 'm00001'")
 // [map[affected:1]], nil
 
 db.Query("UPDATE users SET age = 32 WHERE id = 'nobody'")
 // [map[affected:0]], nil
 
-db.Query("GET users:morgan;")
-// [map[age:32 city:Miami id:morgan name:Morgan]], nil
+db.Query("GET users:m00001;")
+// [map[age:32 city:M-001 id:m00001 name:M00001]], nil
 
 db.Query("GET users:nobody;")
 // [], nil
 
-db.Query("SELECT id, collection, name FROM users WHERE id = ?", "morgan")
-// [map[collection:users id:morgan name:Morgan]], nil
+db.Query("SELECT id, collection, name FROM users WHERE id = ?", "m00001")
+// [map[collection:users id:m00001 name:M00001]], nil
 
 db.Query("SELECT COUNT(*) AS n FROM users")
 // [map[n:2]], nil
@@ -121,9 +121,9 @@ db.Query("SELECT COUNT(*) FROM users")
 db.Query("PUT x:1 ?; SELECT a FROM x;", map[string]any{"a": 5})
 // [map[a:5]], nil
 
-db.Query("EXPLAIN SELECT name FROM users WHERE city = 'Tampa';")
+db.Query("EXPLAIN SELECT name FROM users WHERE city = 'T-001';")
 // [map[depth:0 detail:name est_rows:1 operator:Project]
-//  map[depth:1 detail:city = 'Tampa' est_rows:1 operator:Filter]
+//  map[depth:1 detail:city = 'T-001' est_rows:1 operator:Filter]
 //  map[depth:2 detail:users est_rows:2 operator:CollectionScan]], nil
 ```
 
@@ -135,7 +135,7 @@ names each column `alias.field` (with the data of example 7):
 
 ```go
 db.Query("SELECT * FROM posts p JOIN authors a ON a.id = p.author WHERE p.id = 3")
-// [map[a.id:1 a.name:Ada a.team:core p.author:1 p.id:3 p.title:Trees p.words:1500]], nil
+// [map[a.id:1 a.name:A01 a.team:core p.author:1 p.id:3 p.title:Trees p.words:1500]], nil
 ```
 
 The `id` column is the record's own id, typed by the collection: a `string` for UUID and
@@ -161,8 +161,8 @@ type Person struct {
 	Age      int    `json:"age"`
 }
 
-edbe.QueryAs[Person](tx, "SELECT name, age FROM users WHERE city = ? ORDER BY name", "Miami")
-// [{Ana 27} {Morgan 32}], nil
+edbe.QueryAs[Person](tx, "SELECT name, age FROM users WHERE city = ? ORDER BY name", "M-001")
+// [{A02 27} {M00001 32}], nil
 ```
 
 | `T` | A row becomes |
@@ -172,7 +172,7 @@ edbe.QueryAs[Person](tx, "SELECT name, age FROM users WHERE city = ? ORDER BY na
 | any other type: `string`, `int64`, `float64`, `bool`, `[]byte`, `time.Time`, ... | its first column |
 
 ```go
-edbe.QueryAs[string](db, "SELECT name FROM users ORDER BY name")   // [Ana Morgan], nil
+edbe.QueryAs[string](db, "SELECT name FROM users ORDER BY name")   // [A02 M00001], nil
 edbe.QueryAs[int64](db, "SELECT COUNT(*) FROM users")              // [2], nil
 edbe.QueryAs[*Person](db, "SELECT name FROM users WHERE id = 'nobody'")   // [], nil
 ```
@@ -214,13 +214,13 @@ type Customer struct {
 }
 
 db.Execute("CREATE COLLECTION customers ID INTEGER;")   // nil
-db.Insert("customers", map[string]any{"name": "Kim", "joined": "2024-05-06T07:08:09Z", "balance": 12,
-	"address": map[string]any{"street": "1 Main St", "city": "Oslo"}, "tags": []string{"new", "eu"}})   // 1, nil
-db.Insert("customers", map[string]any{"name": "Lee", "nick": "L"})                                  // 2, nil
+db.Insert("customers", map[string]any{"name": "K01", "joined": "2024-05-06T07:08:09Z", "balance": 12,
+	"address": map[string]any{"street": "1 Main St", "city": "O-01"}, "tags": []string{"new", "eu"}})   // 1, nil
+db.Insert("customers", map[string]any{"name": "L01", "nick": "L"})                                  // 2, nil
 
 edbe.QueryAs[Customer](db, "SELECT * FROM customers ORDER BY id")
-// [{1 Kim 2024-05-06 07:08:09 +0000 UTC {1 Main St Oslo} [new eu] 12 <nil>}
-//  {2 Lee 0001-01-01 00:00:00 +0000 UTC { } [] 0 0xc0000146e0}], nil     (the second Nick points at "L")
+// [{1 K01 2024-05-06 07:08:09 +0000 UTC {1 Main St O-01} [new eu] 12 <nil>}
+//  {2 L01 0001-01-01 00:00:00 +0000 UTC { } [] 0 0xc0000146e0}], nil     (the second Nick points at "L")
 ```
 
 A value that does not fit the field's type is an `*edbe.ColumnError`, which names the column
@@ -231,7 +231,7 @@ edbe.QueryAs[Person](db, "SELECT name AS age FROM users")
 // nil, edbe: column age holds text, which does not fit int
 edbe.QueryAs[int8](db, "SELECT age * 10 FROM users")
 // nil, edbe: column age * 10 holds 270, which does not fit int8
-edbe.QueryAs[int](db, "SELECT age / 2.0 AS half FROM users WHERE id = 'ana'")
+edbe.QueryAs[int](db, "SELECT age / 2.0 AS half FROM users WHERE id = 'a02'")
 // nil, edbe: column half holds 13.5, which does not fit int
 edbe.QueryAs[[]int](db, "SELECT tags FROM customers WHERE id = 1")
 // nil, edbe: column tags holds an array, which does not fit []int: json: cannot unmarshal string into Go value of type int
@@ -257,11 +257,11 @@ and every top-level field. A nil map when the record does not exist or a policy 
 stored field called `id` is shadowed here too; read it with a query (`doc.id`, above).
 
 ```go
-db.Get("users:morgan")   // map[age:32 city:Miami id:morgan name:Morgan], nil
+db.Get("users:m00001")   // map[age:32 city:M-001 id:m00001 name:M00001], nil
 db.Get("users:nobody")   // nil, nil
 db.Get("invoices:100")   // map[id:100 total:10], nil
 db.Get("users:dup")      // map[id:dup name:Dup], nil
-db.Get("morgan")         // nil, DB_ERR_INVALID_ARG: malformed record key (expected collection:id)
+db.Get("m00001")         // nil, DB_ERR_INVALID_ARG: malformed record key (expected collection:id)
 ```
 
 ### Put(key string, doc any) error
@@ -272,17 +272,17 @@ is not text is encoded with `encoding/json`. `Query("PUT collection:id ?", doc)`
 `[map[id:...]]` for the same write.
 
 ```go
-db.Put("users:morgan", map[string]any{"name": "Morgan", "age": 31})   // nil
-db.Put("users:morgan", `{"name":"Morgan","age":32}`)                  // nil (replaced)
+db.Put("users:m00001", map[string]any{"name": "M00001", "age": 31})   // nil
+db.Put("users:m00001", `{"name":"M00001","age":32}`)                  // nil (replaced)
 
 type User struct {
 	Name string `json:"name"`
 	Age  int    `json:"age"`
 }
-db.Put("users:sam", User{Name: "Sam", Age: 40})   // nil
-edbe.QueryAs[User](db, "SELECT name, age FROM users WHERE id = ?", "sam")
-// [{Sam 40}], nil
-db.Get("users:sam")                               // map[age:40 id:sam name:Sam], nil
+db.Put("users:s01", User{Name: "S01", Age: 40})   // nil
+edbe.QueryAs[User](db, "SELECT name, age FROM users WHERE id = ?", "s01")
+// [{S01 40}], nil
+db.Get("users:s01")                               // map[age:40 id:s01 name:S01], nil
 ```
 
 Text or bytes that are not JSON are stored as they are, as a bytes value, the way the C
@@ -385,18 +385,18 @@ key of the end user a transaction acts for, which row-level policies read as `@p
 ```go
 db.Execute("GRANT SELECT ON orders TO app WHERE user = @principal.id;")   // nil
 
-tx, err := db.BeginAs(false, "app", "users:ana")   // tx, nil
-tx.Query("SELECT user, total FROM orders")          // [map[total:5 user:ana]], nil  (the policy's rows)
-tx.SetPrincipal("users:morgan")                     // nil
+tx, err := db.BeginAs(false, "app", "users:a02")   // tx, nil
+tx.Query("SELECT user, total FROM orders")          // [map[total:5 user:a02]], nil  (the policy's rows)
+tx.SetPrincipal("users:m00001")                     // nil
 tx.Query("SELECT total FROM orders ORDER BY total") // [map[total:10] map[total:25]], nil
 tx.SetLabel("")                                     // nil
 tx.Query("SELECT COUNT(*) AS n FROM orders")        // [map[n:3]], nil  (no label: every row)
 tx.Rollback()                                       // nil
 
 db.SetLabel("app")                                  // nil
-db.SetPrincipal("users:ana")                        // nil
-db.Query("SELECT user, total FROM orders")          // [map[total:5 user:ana]], nil
-db.Put("orders:4", map[string]any{"user": "ana", "total": 1})
+db.SetPrincipal("users:a02")                        // nil
+db.Query("SELECT user, total FROM orders")          // [map[total:5 user:a02]], nil
+db.Put("orders:4", map[string]any{"user": "a02", "total": 1})
 // DB_ERR_DENIED: label 'app' may not insert into orders
 db.SetLabel("")                                     // nil
 db.SetPrincipal("")                                 // nil
@@ -429,8 +429,8 @@ without holding them all:
 ```go
 rows, err := db.Rows("SELECT name, age FROM users ORDER BY age")   // rows, nil
 for rows.Next() {
-	m, _ := rows.Map()        // map[age:27 name:Ana], then map[age:32 name:Morgan]
-	v, _ := rows.Value(0)     // "Ana", then "Morgan"
+	m, _ := rows.Map()        // map[age:27 name:A02], then map[age:32 name:M00001]
+	v, _ := rows.Value(0)     // "A02", then "M00001"
 }
 rows.Err()                    // nil
 rows.Columns()                // [name age]
@@ -540,9 +540,9 @@ After `Commit` or `Rollback`, every method returns
 
 ```go
 tx, _ := db.Begin(true)
-tx.Execute(`PUT users:cy {"name":"Cy"};`)               // nil
-tx.Query("SELECT name FROM users WHERE id = 'cy'")      // [map[name:Cy]], nil  (sees its own write)
-db.Get("users:cy")                                      // nil, nil  (not committed yet)
+tx.Execute(`PUT users:c1 {"name":"C1"};`)               // nil
+tx.Query("SELECT name FROM users WHERE id = 'c1'")      // [map[name:C1]], nil  (sees its own write)
+db.Get("users:c1")                                      // nil, nil  (not committed yet)
 tx.Commit()                                             // nil
 tx.Rollback()                                           // DB_ERR_TX_STATE: the transaction has ended
 ```
@@ -638,6 +638,12 @@ to its goroutine and is closed when the transaction ends; after that every call 
 
 ## Error
 
+`edbe.StatusOf(err error) int` looks through wrapped errors with `errors.As`. It
+returns the engine status or zero for `nil` and other errors. `edbe.IsStatus(err error,
+status int) bool` checks a nonzero status. For example, `edbe.IsStatus(err, edbe.StatusBusy)`
+also works after `fmt.Errorf("save: %w", err)`. Check `err == nil` for success.
+See [status names and retry guidance](errors.md).
+
 ```go
 type Error struct {
 	Status  int    // the engine's negative status: edbe.StatusInvalidArg, -3
@@ -671,7 +677,7 @@ db.Query("SELECT id, a FROM x")                               // [map[a:1 id:1] 
 | `int`, `int8` ... `int64`, `uint8` ... `uint32` | 64-bit integer; also the id of an `ID INTEGER` record (`WHERE id = ?` with `100`) |
 | `uint`, `uint64` | unsigned 64-bit integer |
 | `float32`, `float64` | double; NaN and infinities are `NULL`; a whole `float64` is also an `ID INTEGER` id |
-| `string` | string; also bare ids (`WHERE id = ?` with `"morgan"`), addresses (`LINK ? ->t-> ?` with `"users:morgan"`) and the start of a traversal (`FROM ?->owns`, `FROM ?<-owns`) |
+| `string` | string; also bare ids (`WHERE id = ?` with `"m00001"`), addresses (`LINK ? ->t-> ?` with `"users:m00001"`) and the start of a traversal (`FROM ?->owns`, `FROM ?<-owns`) |
 | `[]byte` | bytes; a row holds them as a `[]byte` again |
 | `json.RawMessage` | JSON text, bound as a document |
 | anything else | encoded with `encoding/json` and bound as a document: maps, structs, slices (`PUT coll ?`, vector arguments to `distance()`) |
@@ -694,20 +700,20 @@ placeholder is bound by position like a `?` (placeholders are numbered in order 
 appearance), since there is no call that binds by name:
 
 ```go
-db.Query("SELECT name FROM users WHERE city = :city AND age > ?", "Miami", 30)
-// [map[name:Morgan]], nil
+db.Query("SELECT name FROM users WHERE city = :city AND age > ?", "M-001", 30)
+// [map[name:M00001]], nil
 ```
 
 A comparison with `id` is typed by the collection. In an `ID INTEGER` collection `WHERE id = ?`
 finds record 100 with the number `100` (or `100.0`) and nothing with the text `"100"`; in a
-UUID or `ID STRING` collection the id compares exactly as a string (`"morgan"` matches,
-`"users:morgan"` and the number `7` do not).
+UUID or `ID STRING` collection the id compares exactly as a string (`"m00001"` matches,
+`"users:m00001"` and the number `7` do not).
 
 ```go
 db.Query("SELECT total FROM invoices WHERE id = ?", 100)             // [map[total:10]], nil
 db.Query("SELECT total FROM invoices WHERE id = ?", "100")           // [], nil
-db.Query("SELECT name FROM users WHERE id = ?", "morgan")            // [map[name:Morgan]], nil
-db.Query("SELECT name FROM users WHERE id = ?", "users:morgan")      // [], nil
+db.Query("SELECT name FROM users WHERE id = ?", "m00001")            // [map[name:M00001]], nil
+db.Query("SELECT name FROM users WHERE id = ?", "users:m00001")      // [], nil
 ```
 
 ## Rows and values
@@ -739,7 +745,7 @@ db.Query("SELECT raw FROM nums")                                     // [map[raw
 ```
 
 A map has no order, so the order of the select list is not kept (`fmt` prints keys sorted).
-The `id` column is the record's own id (`"morgan"`, `100`), never the address; `collection`
+The `id` column is the record's own id (`"m00001"`, `100`), never the address; `collection`
 is available as a column on request.
 
 Two calls get their rows from the engine as JSON and decode that: `Stmt.RunMany` and

@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Load the next scene from a graph](best-practices.md)
+
 The Odin package `edbe` declares the engine's C API for Odin, with helpers, and links the
 engine from the static library in its folder. Download the archive for your platform:
 `edbe-odin-0.1.9-<platform>.tar.gz`, where `<platform>` is `linux_amd64`, `linux_arm64`,
@@ -55,47 +57,47 @@ main :: proc() {
 	defer edbe.close(db)              // .OK
 
 	// Explicit ids: the address collection:id, created or replaced.
-	edbe.put(db, "users:morgan", `{"name":"Morgan","city":"Miami","age":31}`)   // .OK
+	edbe.put(db, "users:m00001", `{"name":"M00001","city":"M-001","age":31}`)   // .OK
 
 	// Generated ids: INSERT returns the new record's id as a row, read here as one value.
-	ids, _ := edbe.query_as(db, string, "INSERT INTO projects (doc) VALUES (?)", edbe.JSON(`{"name":"Docs","owner":"morgan"}`))
+	ids, _ := edbe.query_as(db, string, "INSERT INTO projects (doc) VALUES (?)", edbe.JSON(`{"name":"Docs","owner":"m00001"}`))
 	// ["01a1d6cf-7bd4-7000-8397-92d705ba456b"], .OK
 	defer delete(ids)
 	project := ids[0]                 // "01a1d6cf-7bd4-7000-8397-92d705ba456b"
 
 	// ? binds the extra arguments in order. Rows come as a struct of yours, filled by column name,
-	users, _ := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "Miami")
-	// [User{id = "morgan", name = "Morgan", city = "Miami", age = 31}], .OK
+	users, _ := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "M-001")
+	// [User{id = "m00001", name = "M00001", city = "M-001", age = 31}], .OK
 	delete(users)                     // the rows and their text are one allocation
 
 	// or as the text of one JSON array.
-	edbe.query(db, "SELECT name FROM users WHERE city = ?", "Miami")   // `[{"name":"Morgan"}]`, .OK
+	edbe.query(db, "SELECT name FROM users WHERE city = ?", "M-001")   // `[{"name":"M00001"}]`, .OK
 
 	// PUT and INSERT statements return the record's id as a row.
-	edbe.query(db, `PUT users:ana {"name":"Ana","city":"Miami"};`)     // `[{"id":"ana"}]`, .OK
+	edbe.query(db, `PUT users:a02 {"name":"A02","city":"M-001"};`)     // `[{"id":"a02"}]`, .OK
 
 	// Relations are edges between addresses; a traversal follows them.
-	edbe.query(db, "LINK users:morgan ->owns-> ?", fmt.tprintf("projects:%s", project))   // `[]`, .OK
-	edbe.query_as(db, string, "SELECT name FROM users:morgan->owns")                      // ["Docs"], .OK
+	edbe.query(db, "LINK users:m00001 ->owns-> ?", fmt.tprintf("projects:%s", project))   // `[]`, .OK
+	edbe.query_as(db, string, "SELECT name FROM users:m00001->owns")                      // ["Docs"], .OK
 
 	// get takes the address and returns the record as GET shows it, with its id.
 	edbe.get(db, fmt.tprintf("projects:%s", project))
-	// `{"id":"01a1d6cf-7bd4-7000-8397-92d705ba456b","name":"Docs","owner":"morgan"}`, .OK
+	// `{"id":"01a1d6cf-7bd4-7000-8397-92d705ba456b","name":"Docs","owner":"m00001"}`, .OK
 
 	// Lookups on id take the bare id, so a reference field joins directly.
-	edbe.query(db, "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "morgan")
+	edbe.query(db, "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001")
 	// `[{"p.name":"Docs"}]`, .OK
 
 	// Several writes, one commit.
 	tx: edbe.Tx
 	edbe.begin(db, .Write, &tx)                                                         // .OK
-	edbe.tx_query(tx, "UPDATE users SET age = age + 1 WHERE id = ?", "morgan")         // `[{"affected":1}]`, .OK
-	edbe.tx_query(tx, "INSERT INTO events (doc) VALUES (?)", edbe.JSON(`{"kind":"birthday","user":"morgan"}`))
+	edbe.tx_query(tx, "UPDATE users SET age = age + 1 WHERE id = ?", "m00001")         // `[{"affected":1}]`, .OK
+	edbe.tx_query(tx, "INSERT INTO events (doc) VALUES (?)", edbe.JSON(`{"kind":"birthday","user":"m00001"}`))
 	// `[{"id":"01a1d6cf-7bd5-7000-9d47-a65535009e01"}]`, .OK
 	edbe.commit(&tx)                                                                    // .OK; tx is nil now
 
 	edbe.query_as(db, User, "SELECT * FROM users ORDER BY name")
-	// [User{id = "ana", name = "Ana", city = "Miami", age = nil}, User{id = "morgan", name = "Morgan", city = "Miami", age = 32}], .OK
+	// [User{id = "a02", name = "A02", city = "M-001", age = nil}, User{id = "m00001", name = "M00001", city = "M-001", age = 32}], .OK
 }
 ```
 
@@ -107,14 +109,14 @@ or a prepared statement, then `rows_next`), or as the text of one JSON array (`q
 allocated with the context allocator.
 
 ```odin
-edbe.put(db, "users:ada", `{"name":"Ada","city":"Oslo"}`)   // .OK
-edbe.get(db, "users:ada")      // `{"id":"ada","city":"Oslo","name":"Ada"}`, .OK
+edbe.put(db, "users:a01", `{"name":"A01","city":"O-01"}`)   // .OK
+edbe.get(db, "users:a01")      // `{"id":"a01","city":"O-01","name":"A01"}`, .OK
 edbe.get(db, "users:nobody")   // "", .OK
 
 edbe.put(db, "notes:1", "hello")   // .OK: not JSON, so stored as bytes
 edbe.get(db, "notes:1")            // `{"id":"1","value":"68656c6c6f"}`, .OK
 
-edbe.query(db, "SELECT name FROM users WHERE city = ?", "Oslo")   // `[{"name":"Ada"}]`, .OK
+edbe.query(db, "SELECT name FROM users WHERE city = ?", "O-01")   // `[{"name":"A01"}]`, .OK
 ```
 
 `query_as` fills a struct by column name, or reads one value a row from the first column. A
@@ -131,14 +133,14 @@ User :: struct {
 	age:  Maybe(int),
 }
 
-users, st := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "Oslo")
-// [User{id = "ada", name = "Ada", city = "Oslo", age = nil}], .OK
+users, st := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "O-01")
+// [User{id = "a01", name = "A01", city = "O-01", age = nil}], .OK
 delete(users)
 
-edbe.query_as(db, string, "SELECT name FROM users WHERE city = ?", "Oslo")   // ["Ada"], .OK
+edbe.query_as(db, string, "SELECT name FROM users WHERE city = ?", "O-01")   // ["A01"], .OK
 edbe.query_as(db, int, "SELECT COUNT(*) FROM users")                         // [1], .OK
 edbe.query_as(db, int, "SELECT name FROM users")
-// nil, .ERR_INVALID_ARG; edbe.errmsg(db): `column 0 (name) holds the text "Ada", not a whole number that fits int`
+// nil, .ERR_INVALID_ARG; edbe.errmsg(db): `column 0 (name) holds the text "A01", not a whole number that fits int`
 ```
 
 A prepared statement reads its rows in place, each column as the type it is, with nothing
@@ -147,10 +149,10 @@ allocated for a row:
 ```odin
 stmt: edbe.Stmt
 edbe.prepare(db, "SELECT id, name FROM users WHERE city = ?", &stmt)   // .OK
-edbe.stmt_bind(stmt, "Oslo")                                           // .OK
+edbe.stmt_bind(stmt, "O-01")                                           // .OK
 for edbe.rows_next(stmt) == .ROW {                                     // .ROW, then .DONE
-	id, _ := edbe.column_string(stmt, 0)                               // "ada", .OK
-	name, _ := edbe.column_string(stmt, 1)                             // "Ada", .OK
+	id, _ := edbe.column_string(stmt, 0)                               // "a01", .OK
+	name, _ := edbe.column_string(stmt, 1)                             // "A01", .OK
 }
 edbe.stmt_finalize(stmt)                                               // .OK
 ```
@@ -159,17 +161,17 @@ edbe.stmt_finalize(stmt)                                               // .OK
 for a query whose columns the program does not know.
 
 ```odin
-all, _ := edbe.rows(db, "SELECT * FROM users WHERE city = ?", "Oslo")   // a statement, .OK
+all, _ := edbe.rows(db, "SELECT * FROM users WHERE city = ?", "O-01")   // a statement, .OK
 for edbe.rows_next(all) == .ROW {                                       // .ROW, then .DONE
 	for col in 0 ..< edbe.column_count(all) {                           // 3 columns
 		name := edbe.column_name(all, col)                              // "id", "city", "name"
 		kind := edbe.column_type(all, col)                              // .String, .String, .String
-		json, _ := edbe.column_json(all, col)                           // `"ada"`, .OK; `"Oslo"`, .OK; `"Ada"`, .OK
+		json, _ := edbe.column_json(all, col)                           // `"a01"`, .OK; `"O-01"`, .OK; `"A01"`, .OK
 	}
 }
 edbe.stmt_finalize(all)                                                 // .OK
 
-edbe.delete(db, "users:ada")   // .OK
+edbe.delete(db, "users:a01")   // .OK
 ```
 
 `?` binds arguments in order: `nil`, `bool`, every integer type, floats, `string`, `cstring`,
@@ -181,7 +183,7 @@ of several statements.
 ```odin
 tx: edbe.Tx
 edbe.begin(db, .Write, &tx)                                             // .OK
-edbe.tx_query(tx, `PUT users:cy {"name":"Cy","city":"Oslo"};`)          // `[{"id":"cy"}]`, .OK
+edbe.tx_query(tx, `PUT users:c1 {"name":"C1","city":"O-01"};`)          // `[{"id":"c1"}]`, .OK
 edbe.commit(&tx)                                                        // .OK; edbe.rollback(&tx) discards
 edbe.commit(&tx)                                                        // .ERR_TX_STATE: tx is nil
 ```

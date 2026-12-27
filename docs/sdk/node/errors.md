@@ -57,13 +57,13 @@ Match on `code`, not on the message text; messages are for people.
 **Optional record**: `get` returns `null` rather than throwing, so no try/catch is needed for
 "does it exist".
 
-**Insert-or-ignore** (the `id` value is the bare id, `"morgan"`, not the address `users:morgan`):
+**Insert-or-ignore** (the `id` value is the bare id, `"m00001"`, not the address `users:m00001`):
 
 ```js
 try {
-  db.query("INSERT INTO users (id, doc) VALUES (?, ?)", ["morgan", { name: "Morgan" }]);   // [ { id: "morgan" } ]
+  db.query("INSERT INTO users (id, doc) VALUES (?, ?)", ["m00001", { name: "M00001" }]);   // [ { id: "m00001" } ]
 } catch (e) {
-  if (e.code !== "DB_ERR_EXISTS") throw e;   // "DB_ERR_EXISTS: record users:morgan exists already"
+  if (e.code !== "DB_ERR_EXISTS") throw e;   // "DB_ERR_EXISTS: record users:m00001 exists already"
 }
 ```
 
@@ -72,7 +72,7 @@ try {
 ```js
 db.execute("CREATE UNIQUE INDEX ux_email ON users(email);");
 try {
-  db.insert("users", { email: "morgan@example.com" });
+  db.insert("users", { email: "m00001@example.invalid" });
 } catch (e) {
   if (e.code === "DB_ERR_CONFLICT") return { error: "email already registered" };   // "DB_ERR_CONFLICT: unique index violation: ux_email"
   throw e;

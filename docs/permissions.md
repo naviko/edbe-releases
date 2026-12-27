@@ -15,7 +15,7 @@ around them.
 - A **label** names a role, such as `app`, `reports` or `support`.
 - **Grants** give a label privileges on a collection, optionally limited to some fields and to
   rows matching a policy.
-- A **principal** is the end user a connection acts for (`users:ada`). Policies can refer to
+- A **principal** is the end user a connection acts for (`users:a01`). Policies can refer to
   it.
 - A connection without a label has full access. Only it may grant and revoke.
 
@@ -49,8 +49,8 @@ A policy is a `WHERE` expression over the record's fields, which may hold
 
 | Value | Meaning |
 | --- | --- |
-| `@principal` | the principal's address, `'users:ada'` |
-| `@principal.id` | the principal's id, `'ada'` (a number in an `ID INTEGER` collection) |
+| `@principal` | the principal's address, `'users:a01'` |
+| `@principal.id` | the principal's id, `'a01'` (a number in an `ID INTEGER` collection) |
 | `@principal.collection` | `'users'` |
 | `@principal.<field>` | a field of the principal's own record, e.g. `@principal.team` |
 | `@label` | the connection's label |
@@ -76,24 +76,24 @@ Set the label and principal on a connection, or on one transaction.
 
 ```js
 const db = new Database("app.edbe");
-db.put("notes:1", { owner: "ada", text: "Ada private" });      // undefined
-db.put("notes:2", { owner: "bo", text: "Bo private" });        // undefined
+db.put("notes:1", { owner: "a01", text: "A01 private" });      // undefined
+db.put("notes:2", { owner: "b2", text: "B2 private" });        // undefined
 db.execute("GRANT SELECT(owner, text), INSERT, UPDATE(text) ON notes TO app WHERE owner = @principal.id;");
 // undefined
 
 db.setLabel("app");                     // undefined
-db.setPrincipal("users:ada");           // undefined
+db.setPrincipal("users:a01");           // undefined
 
 db.query("SELECT * FROM notes");
-// [ { id: "1", owner: "ada", text: "Ada private" } ]
+// [ { id: "1", owner: "a01", text: "A01 private" } ]
 
-db.get("notes:2");                      // Bo's note
+db.get("notes:2");                      // B2's note
 // null
 
 db.query("SELECT salary FROM notes");
 // throws DB_ERR_DENIED: label 'app' may not select from field salary of notes
 
-db.execute('PUT notes:3 {"owner":"bo","text":"spoof"}');
+db.execute('PUT notes:3 {"owner":"b2","text":"spoof"}');
 // throws DB_ERR_DENIED: row-level policy denies insert into notes
 
 db.setLabel(null);                      // undefined; back to full access
@@ -105,15 +105,15 @@ transaction instead:
 
 ```js
 const tx = db.begin("read");
-tx.execute("SET LABEL 'app' PRINCIPAL 'users:bo';");   // undefined
+tx.execute("SET LABEL 'app' PRINCIPAL 'users:b2';");   // undefined
 tx.query("SELECT text FROM notes");
-// [ { text: "Bo private" } ]
+// [ { text: "B2 private" } ]
 tx.commit();                                            // undefined; the connection has no label again
 ```
 
 In Python, Rust, C++ and Odin the methods are `set_label` and `set_principal`; in .NET and Go
 `SetLabel` and `SetPrincipal` (also on a transaction); in C `db_set_label`, `db_set_principal`
-and `db_begin_as`. In SQL, `SET LABEL 'app' PRINCIPAL 'users:ada';` outside a transaction restricts
+and `db_begin_as`. In SQL, `SET LABEL 'app' PRINCIPAL 'users:a01';` outside a transaction restricts
 the connection. A connection under a label cannot change or clear it with a statement
 (`DB_ERR_DENIED: SET LABEL / SET PRINCIPAL is not allowed under a label`): clear it with the
 SDK method. A label and a principal are UTF-8 text; one that is not is refused with
@@ -126,8 +126,8 @@ A policy may ask other collections, with any of the three subquery forms: `x IN 
 ([subqueries](query-language.md#subqueries)). Use them when the rule is not a field of the
 record: membership kept in its own collection, access inherited from a parent record, a quota.
 
-The examples share this data, set up on a connection without a label. Ada is in the `core`
-team, Bo in `core` and `docs`, Cy in none:
+The examples share this data, set up on a connection without a label. A01 is in the `core`
+team, B2 in `core` and `docs`, C1 in none:
 
 ```sql
 CREATE COLLECTION users ID STRING;
@@ -135,18 +135,18 @@ CREATE COLLECTION members ID INTEGER;
 CREATE COLLECTION projects ID STRING;
 CREATE COLLECTION tasks ID INTEGER;
 
-PUT users:ada {"name":"Ada","role":"admin"};                    -- {"id":"ada"}
-PUT users:bo {"name":"Bo","role":"member"};                     -- {"id":"bo"}
-PUT users:cy {"name":"Cy","role":"member"};                     -- {"id":"cy"}
-INSERT INTO members (doc) VALUES ({"user":"ada","team":"core"});   -- {"id":1}
-INSERT INTO members (doc) VALUES ({"user":"bo","team":"docs"});    -- {"id":2}
-INSERT INTO members (doc) VALUES ({"user":"bo","team":"core"});    -- {"id":3}
+PUT users:a01 {"name":"A01","role":"admin"};                    -- {"id":"a01"}
+PUT users:b2 {"name":"B2","role":"member"};                     -- {"id":"b2"}
+PUT users:c1 {"name":"C1","role":"member"};                     -- {"id":"c1"}
+INSERT INTO members (doc) VALUES ({"user":"a01","team":"core"});   -- {"id":1}
+INSERT INTO members (doc) VALUES ({"user":"b2","team":"docs"});    -- {"id":2}
+INSERT INTO members (doc) VALUES ({"user":"b2","team":"core"});    -- {"id":3}
 PUT projects:engine {"team":"core","name":"Engine","archived":false};   -- {"id":"engine"}
 PUT projects:guide {"team":"docs","name":"Guide","archived":false};     -- {"id":"guide"}
 PUT projects:old {"team":"docs","name":"Old site","archived":true};     -- {"id":"old"}
-INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Pager","owner":"ada"});   -- {"id":1}
-INSERT INTO tasks (doc) VALUES ({"project":"guide","title":"Intro","owner":"bo"});     -- {"id":2}
-INSERT INTO tasks (doc) VALUES ({"project":"old","title":"Redirects","owner":"cy"});   -- {"id":3}
+INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Pager","owner":"a01"});   -- {"id":1}
+INSERT INTO tasks (doc) VALUES ({"project":"guide","title":"Intro","owner":"b2"});     -- {"id":2}
+INSERT INTO tasks (doc) VALUES ({"project":"old","title":"Redirects","owner":"c1"});   -- {"id":3}
 ```
 
 ```js
@@ -168,13 +168,13 @@ GRANT SELECT ON projects TO app
 ```
 
 ```js
-as("users:ada", () => db.query("SELECT id, name FROM projects ORDER BY name"));
+as("users:a01", () => db.query("SELECT id, name FROM projects ORDER BY name"));
 // [ { id: "engine", name: "Engine" } ]
 
-as("users:bo", () => db.query("SELECT id, name FROM projects ORDER BY name"));
+as("users:b2", () => db.query("SELECT id, name FROM projects ORDER BY name"));
 // [ { id: "engine", name: "Engine" }, { id: "guide", name: "Guide" }, { id: "old", name: "Old site" } ]
 
-as("users:cy", () => db.query("SELECT id, name FROM projects ORDER BY name"));
+as("users:c1", () => db.query("SELECT id, name FROM projects ORDER BY name"));
 // []
 ```
 
@@ -192,22 +192,22 @@ GRANT SELECT, UPDATE(title), DELETE ON tasks TO app
 ```
 
 ```js
-as("users:ada", () => db.query("SELECT id, title FROM tasks ORDER BY id"));
+as("users:a01", () => db.query("SELECT id, title FROM tasks ORDER BY id"));
 // [ { id: 1, title: "Pager" } ]
 
-as("users:bo", () => db.query("SELECT id, title FROM tasks ORDER BY id"));
+as("users:b2", () => db.query("SELECT id, title FROM tasks ORDER BY id"));
 // [ { id: 1, title: "Pager" }, { id: 2, title: "Intro" } ]      task 3 is in an archived project
 
-as("users:ada", () => db.get("tasks:2"));
+as("users:a01", () => db.get("tasks:2"));
 // null
 
-as("users:ada", () => db.execute("UPDATE tasks SET title = 'Pager v2' WHERE id = 1"));
-// undefined                      the task is Ada's to change
+as("users:a01", () => db.execute("UPDATE tasks SET title = 'Pager v2' WHERE id = 1"));
+// undefined                      the task is A01's to change
 
-as("users:ada", () => db.execute("UPDATE tasks SET title = 'x' WHERE id = 2"));
-// undefined                      task 2 is not visible to Ada: nothing matches, nothing changes
+as("users:a01", () => db.execute("UPDATE tasks SET title = 'x' WHERE id = 2"));
+// undefined                      task 2 is not visible to A01: nothing matches, nothing changes
 
-as("users:ada", () => db.delete("tasks:2"));
+as("users:a01", () => db.delete("tasks:2"));
 // throws DB_ERR_DENIED: row-level policy denies delete from tasks
 ```
 
@@ -229,23 +229,23 @@ GRANT INSERT ON tasks TO app
 ```
 
 ```js
-as("users:ada", () => db.query("SELECT id, name FROM users ORDER BY name"));
-// [ { id: "ada", name: "Ada" }, { id: "bo", name: "Bo" }, { id: "cy", name: "Cy" } ]
+as("users:a01", () => db.query("SELECT id, name FROM users ORDER BY name"));
+// [ { id: "a01", name: "A01" }, { id: "b2", name: "B2" }, { id: "c1", name: "C1" } ]
 
-as("users:bo", () => db.query("SELECT id, name FROM users ORDER BY name"));
-// [ { id: "bo", name: "Bo" } ]
+as("users:b2", () => db.query("SELECT id, name FROM users ORDER BY name"));
+// [ { id: "b2", name: "B2" } ]
 
-as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Log","owner":"ada"})'));
+as("users:a01", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Log","owner":"a01"})'));
 // [ { id: 4 } ]
 
-as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Spoof","owner":"bo"})'));
+as("users:a01", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Spoof","owner":"b2"})'));
 // throws DB_ERR_DENIED: row-level policy denies insert into tasks
 
-as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"guide","title":"Index","owner":"ada"})'));
+as("users:a01", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"guide","title":"Index","owner":"a01"})'));
 // [ { id: 5 } ]
 
-as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Fourth","owner":"ada"})'));
-// throws DB_ERR_DENIED: row-level policy denies insert into tasks      Ada owns three already
+as("users:a01", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engine","title":"Fourth","owner":"a01"})'));
+// throws DB_ERR_DENIED: row-level policy denies insert into tasks      A01 owns three already
 ```
 
 ### What a label sees through a policy
@@ -254,7 +254,7 @@ as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engi
   label's. The label `app` above has no grant on `members`, and its policies still read it.
   `@principal` and `@label` keep the caller's values inside the subquery.
 - **A subquery in the caller's own statement is read under the label**, like any query: its
-  collections need `SELECT`, and their policies hide records from it. Bo's count for
+  collections need `SELECT`, and their policies hide records from it. B2's count for
   `Old site` below is 0: its one task is hidden from him, in a subquery as anywhere else.
 - **The label needs no access to what the policy reads**, so keep membership, roles and
   quotas in collections the label cannot select from, and no statement run under the label
@@ -270,13 +270,13 @@ as("users:ada", () => db.query('INSERT INTO tasks (doc) VALUES ({"project":"engi
 - `CHECK` and `DEFAULT` expressions of a schema do not take subqueries; policies do.
 
 ```js
-as("users:ada", () => db.query("SELECT team FROM members"));
+as("users:a01", () => db.query("SELECT team FROM members"));
 // throws DB_ERR_DENIED: label 'app' may not select from members
 
-as("users:ada", () => db.query("SELECT name FROM projects WHERE team IN (SELECT team FROM members)"));
+as("users:a01", () => db.query("SELECT name FROM projects WHERE team IN (SELECT team FROM members)"));
 // throws DB_ERR_DENIED: label 'app' may not select from members
 
-as("users:bo", () => db.query(
+as("users:b2", () => db.query(
   "SELECT p.name, (SELECT count(*) FROM tasks t WHERE t.project = p.id) AS tasks FROM projects p ORDER BY p.name"));
 // [ { "p.name": "Engine", tasks: 2 }, { "p.name": "Guide", tasks: 2 }, { "p.name": "Old site", tasks: 0 } ]
 ```

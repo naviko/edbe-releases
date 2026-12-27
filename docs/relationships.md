@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 edbe connects records in three ways. Pick by what the relationship means to your application.
 
 | Way | Use it for | Enforced by the database |
@@ -21,22 +23,22 @@ an id in a field in the type the target's `id` column has: a string, or a number
 `ID INTEGER` collection.
 
 ```sql
-PUT users:morgan {"name":"Morgan","city":"Miami","email":"morgan@example.com"};   -- {"id":"morgan"}
-PUT users:ana {"name":"Ana","city":"Tampa","email":"ana@example.com"};            -- {"id":"ana"}
-PUT users:lee {"name":"Lee","city":"Miami"};                                      -- {"id":"lee"}
-PUT projects:docs {"name":"Docs","owner":"morgan","city":"Miami"};                -- {"id":"docs"}
-PUT projects:api {"name":"API","owner":"ana","city":"Miami"};                     -- {"id":"api"}
-PUT projects:web {"name":"Web","owner":"morgan"};                                 -- {"id":"web"}
-PUT signups:1 {"email":"ana@example.com","plan":"team"};                          -- {"id":"1"}
+PUT users:m00001 {"name":"M00001","city":"M-001","email":"m00001@example.invalid"};   -- {"id":"m00001"}
+PUT users:a02 {"name":"A02","city":"T-001","email":"a02@example.invalid"};            -- {"id":"a02"}
+PUT users:l01 {"name":"L01","city":"M-001"};                                      -- {"id":"l01"}
+PUT projects:docs {"name":"Docs","owner":"m00001","city":"M-001"};                -- {"id":"docs"}
+PUT projects:api {"name":"API","owner":"a02","city":"M-001"};                     -- {"id":"api"}
+PUT projects:web {"name":"Web","owner":"m00001"};                                 -- {"id":"web"}
+PUT signups:1 {"email":"a02@example.invalid","plan":"team"};                          -- {"id":"1"}
 ```
 
 From the record that holds the id to the record it names:
 
 ```sql
 SELECT p.name, u.name AS owner FROM projects p JOIN users u ON u.id = p.owner ORDER BY p.name;
--- {"p.name":"API","owner":"Ana"}
--- {"p.name":"Docs","owner":"Morgan"}
--- {"p.name":"Web","owner":"Morgan"}
+-- {"p.name":"API","owner":"A02"}
+-- {"p.name":"Docs","owner":"M00001"}
+-- {"p.name":"Web","owner":"M00001"}
 ```
 
 The other way round, from a record to the records that name it:
@@ -44,23 +46,23 @@ The other way round, from a record to the records that name it:
 ```sql
 SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.owner = u.id
 ORDER BY u.name, p.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Morgan","project":"Docs"}
--- {"u.name":"Morgan","project":"Web"}
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"M00001","project":"Docs"}
+-- {"u.name":"M00001","project":"Web"}
 ```
 
 On a field that is not an id on either side:
 
 ```sql
 SELECT u.name, s.plan FROM users u JOIN signups s ON s.email = u.email;
--- {"u.name":"Ana","s.plan":"team"}
+-- {"u.name":"A02","s.plan":"team"}
 
 SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.city = u.city
 ORDER BY u.name, p.name;
--- {"u.name":"Lee","project":"API"}
--- {"u.name":"Lee","project":"Docs"}
--- {"u.name":"Morgan","project":"API"}
--- {"u.name":"Morgan","project":"Docs"}
+-- {"u.name":"L01","project":"API"}
+-- {"u.name":"L01","project":"Docs"}
+-- {"u.name":"M00001","project":"API"}
+-- {"u.name":"M00001","project":"Docs"}
 ```
 
 Several joins, a collection joined to itself, and an aggregate over a join:
@@ -68,17 +70,17 @@ Several joins, a collection joined to itself, and an aggregate over a join:
 ```sql
 SELECT u.name, p.name AS project, s.plan
 FROM users u JOIN projects p ON p.owner = u.id JOIN signups s ON s.email = u.email;
--- {"u.name":"Ana","project":"API","s.plan":"team"}
+-- {"u.name":"A02","project":"API","s.plan":"team"}
 
 SELECT a.name, b.name AS neighbour FROM users a JOIN users b ON b.city = a.city
 WHERE a.id != b.id ORDER BY a.name;
--- {"a.name":"Lee","neighbour":"Morgan"}
--- {"a.name":"Morgan","neighbour":"Lee"}
+-- {"a.name":"L01","neighbour":"M00001"}
+-- {"a.name":"M00001","neighbour":"L01"}
 
 SELECT u.name, count(*) AS projects FROM users u JOIN projects p ON p.owner = u.id
 GROUP BY u.name ORDER BY u.name;
--- {"u.name":"Ana","projects":1}
--- {"u.name":"Morgan","projects":2}
+-- {"u.name":"A02","projects":1}
+-- {"u.name":"M00001","projects":2}
 ```
 
 The `ON` clause holds the equality the join is made through; other conditions follow it
@@ -86,14 +88,14 @@ with `AND` or go in `WHERE`, which is the same thing in an inner join:
 
 ```sql
 SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.owner = u.id
-WHERE p.city = 'Miami' ORDER BY p.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Morgan","project":"Docs"}
+WHERE p.city = 'M-001' ORDER BY p.name;
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"M00001","project":"Docs"}
 
-SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.owner = u.id AND p.city = 'Miami'
+SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.owner = u.id AND p.city = 'M-001'
 ORDER BY p.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Morgan","project":"Docs"}
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"M00001","project":"Docs"}
 
 SELECT u.name FROM users u JOIN projects p ON p.city > u.city;
 -- error: DB_ERR_SYNTAX: JOIN ... ON requires an equality condition
@@ -106,19 +108,19 @@ match, so a record that fails it is no match and the row stays:
 ```sql
 SELECT u.name, p.name AS project FROM users u LEFT JOIN projects p ON p.owner = u.id
 ORDER BY u.name, p.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Lee","project":null}
--- {"u.name":"Morgan","project":"Docs"}
--- {"u.name":"Morgan","project":"Web"}
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"L01","project":null}
+-- {"u.name":"M00001","project":"Docs"}
+-- {"u.name":"M00001","project":"Web"}
 
-SELECT u.name, p.name AS project FROM users u LEFT JOIN projects p ON p.owner = u.id AND p.city = 'Miami'
+SELECT u.name, p.name AS project FROM users u LEFT JOIN projects p ON p.owner = u.id AND p.city = 'M-001'
 ORDER BY u.name, p.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Lee","project":null}
--- {"u.name":"Morgan","project":"Docs"}
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"L01","project":null}
+-- {"u.name":"M00001","project":"Docs"}
 
 SELECT u.name FROM users u LEFT JOIN projects p ON p.owner = u.id WHERE p.id IS NULL;
--- {"u.name":"Lee"}
+-- {"u.name":"L01"}
 ```
 
 "Records that have no related record" can also be asked with `NOT EXISTS`
@@ -127,13 +129,13 @@ set, join a query ([queries as sources](query-language.md#queries-as-sources)):
 
 ```sql
 SELECT u.name FROM users u WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.owner = u.id);
--- {"u.name":"Lee"}
+-- {"u.name":"L01"}
 
 SELECT u.name, c.n FROM users u
 JOIN (SELECT owner, count(*) AS n FROM projects GROUP BY owner) AS c ON c.owner = u.id
 ORDER BY u.name;
--- {"u.name":"Ana","c.n":1}
--- {"u.name":"Morgan","c.n":2}
+-- {"u.name":"A02","c.n":1}
+-- {"u.name":"M00001","c.n":2}
 ```
 
 ### Joins and indexes
@@ -155,8 +157,8 @@ statement: create an index on that field`. Do what it says, and the same stateme
 ```sql
 CREATE INDEX projects_owner ON projects(owner);       -- (no rows)
 SELECT u.name, p.name AS project FROM users u JOIN projects p ON p.owner = u.id
-WHERE u.id = 'ana';
--- {"u.name":"Ana","project":"API"}
+WHERE u.id = 'a02';
+-- {"u.name":"A02","project":"API"}
 ```
 
 When the field is a foreign key, declaring it as a reference
@@ -168,11 +170,11 @@ ids, and joins, conditions and subqueries on the field need no index.
 An edge has a type and a direction. Create one with `LINK`, remove it with `UNLINK`.
 
 ```sql
-PUT users:ada {"name":"Ada"};                         -- {"id":"ada"}
-PUT users:bo  {"name":"Bo"};                          -- {"id":"bo"}
-PUT users:cy  {"name":"Cy"};                          -- {"id":"cy"}
-LINK users:ada ->follows-> users:bo;                  -- (no rows)
-LINK users:bo  ->follows-> users:cy;                  -- (no rows)
+PUT users:a01 {"name":"A01"};                         -- {"id":"a01"}
+PUT users:b2  {"name":"B2"};                          -- {"id":"b2"}
+PUT users:c1  {"name":"C1"};                          -- {"id":"c1"}
+LINK users:a01 ->follows-> users:b2;                  -- (no rows)
+LINK users:b2  ->follows-> users:c1;                  -- (no rows)
 ```
 
 Both records must exist: a missing one fails with `DB_ERR_NOT_FOUND` (`source record not
@@ -185,31 +187,31 @@ A traversal is a source in `FROM`, so it takes `WHERE`, `ORDER BY` and `LIMIT` l
 collection does. With the edges above:
 
 ```sql
-SELECT name FROM users:ada->follows;                 -- who Ada follows
--- {"name":"Bo"}
-SELECT name FROM users:ada->follows->follows;        -- two hops
--- {"name":"Cy"}
-SELECT name FROM users:cy<-follows;                  -- who follows Cy (reverse)
--- {"name":"Bo"}
-SELECT name FROM users:ada->follows DEPTH 5 ORDER BY name;   -- everyone reachable within 5 hops
--- {"name":"Bo"}
--- {"name":"Cy"}
+SELECT name FROM users:a01->follows;                 -- who A01 follows
+-- {"name":"B2"}
+SELECT name FROM users:a01->follows->follows;        -- two hops
+-- {"name":"C1"}
+SELECT name FROM users:c1<-follows;                  -- who follows C1 (reverse)
+-- {"name":"B2"}
+SELECT name FROM users:a01->follows DEPTH 5 ORDER BY name;   -- everyone reachable within 5 hops
+-- {"name":"B2"}
+-- {"name":"C1"}
 ```
 
 | Source | Meaning |
 | --- | --- |
-| `users:ada->follows` | records Ada links to over `follows` |
-| `users:ada->follows->owns` | two hops, different types |
-| `users:cy<-follows` | records that link to Cy over `follows` |
-| `users:ada->*` | one hop over any edge type |
-| `users:ada->follows DEPTH 5` | up to five hops, each record once (the start too, when a cycle leads back to it) |
-| `?->follows`, `?<-follows` | the start record as a parameter: an address (`'users:ada'`) or `{"collection":"users","id":"ada"}` |
+| `users:a01->follows` | records A01 links to over `follows` |
+| `users:a01->follows->owns` | two hops, different types |
+| `users:c1<-follows` | records that link to C1 over `follows` |
+| `users:a01->*` | one hop over any edge type |
+| `users:a01->follows DEPTH 5` | up to five hops, each record once (the start too, when a cycle leads back to it) |
+| `?->follows`, `?<-follows` | the start record as a parameter: an address (`'users:a01'`) or `{"collection":"users","id":"a01"}` |
 
 ### Remove an edge
 
 ```sql
-UNLINK users:ada ->follows-> users:bo;               -- (no rows)
-SELECT name FROM users:ada->follows;                 -- (no rows)
+UNLINK users:a01 ->follows-> users:b2;               -- (no rows)
+SELECT name FROM users:a01->follows;                 -- (no rows)
 ```
 
 Unlinking an edge that is not there fails with `DB_ERR_NOT_FOUND`.
@@ -219,26 +221,26 @@ Unlinking an edge that is not there fails with `DB_ERR_NOT_FOUND`.
 With the users and projects of [join on a field](#join-on-a-field):
 
 ```sql
-LINK users:morgan ->owns-> projects:docs;             -- (no rows)
-LINK users:morgan ->owns-> projects:web;              -- (no rows)
-LINK users:ana ->owns-> projects:api;                 -- (no rows)
-LINK users:lee ->follows-> users:morgan;              -- (no rows)
-LINK users:lee ->follows-> users:ana;                 -- (no rows)
+LINK users:m00001 ->owns-> projects:docs;             -- (no rows)
+LINK users:m00001 ->owns-> projects:web;              -- (no rows)
+LINK users:a02 ->owns-> projects:api;                 -- (no rows)
+LINK users:l01 ->follows-> users:m00001;              -- (no rows)
+LINK users:l01 ->follows-> users:a02;                 -- (no rows)
 
 -- the first 20 projects a user owns, by name
-SELECT id, name FROM users:morgan->owns ORDER BY name LIMIT 20;
+SELECT id, name FROM users:m00001->owns ORDER BY name LIMIT 20;
 -- {"id":"docs","name":"Docs"}
 -- {"id":"web","name":"Web"}
 
--- projects in Miami owned by people Lee follows, except one
-SELECT name FROM users:lee->follows->owns WHERE city = 'Miami' AND id != 'docs';
+-- projects in M-001 owned by people L01 follows, except one
+SELECT name FROM users:l01->follows->owns WHERE city = 'M-001' AND id != 'docs';
 -- {"name":"API"}
 ```
 
 The start record from a parameter, in Node:
 
 ```js
-db.query("SELECT name FROM ?->owns ORDER BY name", ["users:morgan"]);
+db.query("SELECT name FROM ?->owns ORDER BY name", ["users:m00001"]);
 // [ { name: "Docs" }, { name: "Web" } ]
 ```
 

@@ -2,18 +2,20 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 edbe uses its own SQL-like dialect over JSON document collections. Use the collection in
 `FROM`, `INSERT INTO`, `UPDATE`, or `DELETE FROM`, and the bare identifier in `id`.
 
 ```sql
 CREATE COLLECTION users ID STRING;
-INSERT INTO users (id, doc) VALUES ('alex', {"name":"Alex","age":30});
-SELECT id, name FROM users WHERE id = 'alex';
-UPDATE users SET age = age + 1 WHERE id = 'alex';
-DELETE FROM users WHERE id = 'alex';
+INSERT INTO users (id, doc) VALUES ('a101', {"name":"A101","age":30});
+SELECT id, name FROM users WHERE id = 'a101';
+UPDATE users SET age = age + 1 WHERE id = 'a101';
+DELETE FROM users WHERE id = 'a101';
 ```
 
-The SELECT returns `{"id":"alex","name":"Alex"}`. JSON documents are supplied through
+The SELECT returns `{"id":"a101","name":"A101"}`. JSON documents are supplied through
 `(id, doc)` or `(doc)`; arbitrary SQL column lists in INSERT are not supported.
 
 ## SQL dialect and address syntax
@@ -34,10 +36,10 @@ Not part of the language: `CREATE TABLE`, `ALTER TABLE`, `WITH RECURSIVE`, `UNIO
 hierarchies. `SELECT` requires a `FROM` source.
 
 Bare IDs identify rows within a known collection. The key-value and graph statements take an
-address holding both the collection and the id: `GET users:alex`, `PUT users:alex {...}`,
-`DELETE users:alex`, and `LINK users:alex ->owns-> projects:docs`. An address is not the
+address holding both the collection and the id: `GET users:a101`, `PUT users:a101 {...}`,
+`DELETE users:a101`, and `LINK users:a101 ->owns-> projects:docs`. An address is not the
 value returned in `id`. Traversal parameters also accept a
-`{"collection":"users","id":"alex"}` object.
+`{"collection":"users","id":"a101"}` object.
 
 Statements end with `;`. A script may hold several; `query` returns the rows of its last
 statement (none when that statement returns none) and `execute` discards all rows. Keywords
@@ -65,10 +67,10 @@ SELECT count(*) AS plays, max(rank) AS worst FROM plays;    -- {"plays":2,"worst
 | --- | --- | --- |
 | Record address | `users:1`, `projects:018f6e2a-...`, `users:'a b'` | collection, colon, id; quote an id with spaces or punctuation. `'users:1'` as a string literal is also accepted where an address is expected (`GET`, `PUT`, `DELETE`, `LINK`, a traversal start) |
 | Collection | `users`, `"order"` | identifier; quote reserved words |
-| String | `'Miami'`, `'it''s'` | single quotes, doubled to escape |
+| String | `'M-001'`, `'it''s'` | single quotes, doubled to escape |
 | Number | `42`, `-3`, `2.5`, `1e3` | an integer that fits 64 bits is exact; a larger one, or one with a fraction or exponent, is a double |
 | Boolean / null | `true`, `false`, `null` | |
-| JSON document | `{"name":"Morgan","tags":["a"]}` | literal document in `PUT`, `INSERT`, `LINK` |
+| JSON document | `{"name":"M00001","tags":["a"]}` | literal document in `PUT`, `INSERT`, `LINK` |
 | Parameter | `?` or `:name` | placeholders are numbered from 1 in order of first appearance, `?` and distinct `:name` placeholders in one count; a repeated name is the same parameter. In a script, each statement numbers its own placeholders from 1 and binds the same arguments |
 | Path | `name`, `address.city`, `tags[0]`, `p.name` | dots descend into objects, `[n]` indexes arrays, a leading alias qualifies a join source. A bare name equal to a source's alias (or its collection name, without an alias) is that source's whole document: in `FROM users`, read a field named `users` as `users.users` or `doc.users` |
 | `id` / `key` | the record's own id: `'1'`, or the number `1` in an `ID INTEGER` collection | a pseudo-field of every record, usable anywhere a field is; see [record ids](record-ids.md) for how a comparison is typed |
@@ -84,10 +86,10 @@ exist, or when a row-level policy hides it.
 
 ```sql
 CREATE COLLECTION invoices ID INTEGER START 100;      -- (no rows)
-PUT users:1 {"name":"Morgan","city":"Miami"};         -- {"id":"1"}
+PUT users:1 {"name":"M00001","city":"M-001"};         -- {"id":"1"}
 INSERT INTO invoices (doc) VALUES ({"total":10});     -- {"id":100}
 
-GET users:1;            -- {"id":"1","city":"Miami","name":"Morgan"}
+GET users:1;            -- {"id":"1","city":"M-001","name":"M00001"}
 GET invoices:100;       -- {"id":100,"total":10}
 GET users:nobody;       -- (no rows)
 ```
@@ -104,8 +106,8 @@ declared fields refuses it with `DB_ERR_CONSTRAINT`.
 
 ```sql
 CREATE COLLECTION invoices ID INTEGER START 100;      -- (no rows)
-PUT users:morgan {"name":"Morgan"};       -- {"id":"morgan"}
-PUT users:morgan {"name":"Morgan M."};    -- {"id":"morgan"}   (replaced)
+PUT users:m00001 {"name":"M00001"};       -- {"id":"m00001"}
+PUT users:m00001 {"name":"M00001 M."};    -- {"id":"m00001"}   (replaced)
 PUT projects {"name":"Docs"};             -- {"id":"018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"}
 PUT invoices {"total":10};                -- {"id":100}
 ```
@@ -120,9 +122,9 @@ Removes the record and every edge to or from it, and applies the `ON DELETE` rul
 `DB_ERR_CONSTRAINT` when a reference holds the record back. No rows.
 
 ```sql
-PUT users:morgan {"name":"Morgan"};     -- {"id":"morgan"}
-DELETE users:morgan;                    -- (no rows)
-DELETE users:morgan;                    -- error: DB_ERR_NOT_FOUND: no record users:morgan
+PUT users:m00001 {"name":"M00001"};     -- {"id":"m00001"}
+DELETE users:m00001;                    -- (no rows)
+DELETE users:m00001;                    -- error: DB_ERR_NOT_FOUND: no record users:m00001
 ```
 
 ## Table-style statements
@@ -139,9 +141,9 @@ CREATE COLLECTION invoices ID INTEGER START 100;                  -- (no rows)
 INSERT INTO invoices (id, doc) VALUES (7, {"total":7});           -- {"id":7}
 INSERT INTO invoices (id, doc) VALUES ('8', {"total":8});         -- {"id":8}
 INSERT INTO invoices (doc) VALUES ({"total":10});                 -- {"id":100}
-INSERT INTO users (id, doc) VALUES ('morgan', {"name":"Morgan"}); -- {"id":"morgan"}
-INSERT INTO users (id, doc) VALUES ('morgan', {"name":"Again"});
--- error: DB_ERR_EXISTS: record users:morgan exists already
+INSERT INTO users (id, doc) VALUES ('m00001', {"name":"M00001"}); -- {"id":"m00001"}
+INSERT INTO users (id, doc) VALUES ('m00001', {"name":"Again"});
+-- error: DB_ERR_EXISTS: record users:m00001 exists already
 ```
 
 ### INSERT INTO collection (field, ...) VALUES (?, ...)
@@ -157,20 +159,20 @@ Returns `{"id": <the record's id>}`.
 
 ```sql
 CREATE COLLECTION players ID INTEGER (name TEXT NOT NULL, level INTEGER DEFAULT 1);  -- (no rows)
-INSERT INTO players (name, level, zone) VALUES ('Ada', 7, 'north');   -- {"id":1}
-INSERT INTO players (id, name, zone) VALUES (10, 'Bo', null);         -- {"id":10}
+INSERT INTO players (name, level, zone) VALUES ('A01', 7, 'north');   -- {"id":1}
+INSERT INTO players (id, name, zone) VALUES (10, 'B2', null);         -- {"id":10}
 GET players:10;
--- {"id":10,"level":1,"name":"Bo"}
-INSERT INTO players (name, pos) VALUES ('Cy', {"x":1,"y":2});         -- {"id":11}
+-- {"id":10,"level":1,"name":"B2"}
+INSERT INTO players (name, pos) VALUES ('C1', {"x":1,"y":2});         -- {"id":11}
 GET players:11;
--- {"id":11,"level":1,"name":"Cy","pos":{"x":1,"y":2}}
+-- {"id":11,"level":1,"name":"C1","pos":{"x":1,"y":2}}
 INSERT INTO players (name, level) VALUES (null, 3);
 -- error: DB_ERR_CONSTRAINT: constraint: players.name must not be null
 ```
 
 ### UPDATE collection SET path = expr, ... [WHERE expr]
 
-Rewrites the matching records. Paths may be nested (`address.city = 'Tampa'`); setting a path
+Rewrites the matching records. Paths may be nested (`address.city = 'T-001'`); setting a path
 to `NULL` removes the field. Expressions may reference the record's own fields
 (`age = age + 1`) and hold [subqueries](#subqueries).
 
@@ -179,12 +181,12 @@ changed. A record counts even when it was given the values it already had. Under
 record the label's policy hides is not counted.
 
 ```sql
-PUT users:morgan {"name":"Morgan","age":31,"address":{"city":"Miami"},"nick":"mo"};
--- {"id":"morgan"}
-UPDATE users SET age = age + 1, address.city = 'Tampa', nick = NULL WHERE id = 'morgan';
+PUT users:m00001 {"name":"M00001","age":31,"address":{"city":"M-001"},"nick":"m0"};
+-- {"id":"m00001"}
+UPDATE users SET age = age + 1, address.city = 'T-001', nick = NULL WHERE id = 'm00001';
 -- {"affected":1}
-GET users:morgan;
--- {"id":"morgan","address":{"city":"Tampa"},"age":32,"name":"Morgan"}
+GET users:m00001;
+-- {"id":"m00001","address":{"city":"T-001"},"age":32,"name":"M00001"}
 ```
 
 The count says whether a conditional update took effect:
@@ -258,10 +260,10 @@ received, matches a filter or a policy. The id has the collection's id type (a n
 an object, or JSON text. The collection must exist (`DB_ERR_SCHEMA`).
 
 ```sql
-PUT people:1 {"city":"Miami"};                                                            -- {"id":"1"}
-SELECT id, city FROM people RECORD ('9', {"city":"Oslo","age":20}) WHERE age >= 18;
--- {"id":"9","city":"Oslo"}
-SELECT id, city FROM people RECORD ('9', {"city":"Oslo","age":17}) WHERE age >= 18;
+PUT people:1 {"city":"M-001"};                                                            -- {"id":"1"}
+SELECT id, city FROM people RECORD ('9', {"city":"O-01","age":20}) WHERE age >= 18;
+-- {"id":"9","city":"O-01"}
+SELECT id, city FROM people RECORD ('9', {"city":"O-01","age":17}) WHERE age >= 18;
 -- (no rows)
 SELECT * FROM people RECORD (9, {});
 -- error: DB_ERR_INVALID_ARG: RECORD: the id is not one of this collection's (a number in an ID INTEGER collection, text in any other)
@@ -280,11 +282,11 @@ and `NATURAL JOIN` are refused with `DB_ERR_SYNTAX`.
 
 ```sql
 SELECT u.name, p.name AS project FROM users u LEFT JOIN projects p ON p.owner = u.id ORDER BY u.name;
--- {"u.name":"Ana","project":null}
--- {"u.name":"Morgan","project":"Docs"}
+-- {"u.name":"A02","project":null}
+-- {"u.name":"M00001","project":"Docs"}
 
 SELECT u.name FROM users u LEFT JOIN projects p ON p.owner = u.id WHERE p.id IS NULL;   -- users with no project
--- {"u.name":"Ana"}
+-- {"u.name":"A02"}
 ```
 
 **JOIN**: `JOIN collection alias ON a.field = b.field` is an inner join on an equality. One
@@ -295,30 +297,30 @@ one equality to join through. Any number of joins may follow `FROM`. The join wo
 field, whether or not the field has an index. Ids are typed
 by their collection, whichever side of the join the collection is on: when `users` is
 `ID INTEGER`, `JOIN users u ON u.id = p.owner` matches an `owner` of `7` and never one of
-`'7'`; with text ids it matches `'morgan'` and never a number. Keep an id in a field in the
+`'7'`; with text ids it matches `'m00001'` and never a number. Keep an id in a field in the
 type its `id` column has.
 
 ```sql
-PUT users:morgan {"name":"Morgan","email":"morgan@example.com"};   -- {"id":"morgan"}
-PUT users:ana {"name":"Ana","email":"ana@example.com"};            -- {"id":"ana"}
-PUT projects:docs {"name":"Docs","owner":"morgan"};                -- {"id":"docs"}
-PUT projects:api {"name":"API","owner":"ana"};                     -- {"id":"api"}
-PUT signups:1 {"email":"ana@example.com","plan":"team"};           -- {"id":"1"}
+PUT users:m00001 {"name":"M00001","email":"m00001@example.invalid"};   -- {"id":"m00001"}
+PUT users:a02 {"name":"A02","email":"a02@example.invalid"};            -- {"id":"a02"}
+PUT projects:docs {"name":"Docs","owner":"m00001"};                -- {"id":"docs"}
+PUT projects:api {"name":"API","owner":"a02"};                     -- {"id":"api"}
+PUT signups:1 {"email":"a02@example.invalid","plan":"team"};           -- {"id":"1"}
 
 SELECT p.name, u.name AS owner FROM projects p JOIN users u ON u.id = p.owner ORDER BY p.name;
--- {"p.name":"API","owner":"Ana"}
--- {"p.name":"Docs","owner":"Morgan"}
+-- {"p.name":"API","owner":"A02"}
+-- {"p.name":"Docs","owner":"M00001"}
 
 SELECT u.name, s.plan FROM users u JOIN signups s ON s.email = u.email;
--- {"u.name":"Ana","s.plan":"team"}
+-- {"u.name":"A02","s.plan":"team"}
 
 SELECT u.name, p.name AS project, s.plan
 FROM users u JOIN projects p ON p.owner = u.id JOIN signups s ON s.email = u.email;
--- {"u.name":"Ana","project":"API","s.plan":"team"}
+-- {"u.name":"A02","project":"API","s.plan":"team"}
 
 SELECT u.name, p.name AS project FROM users u LEFT JOIN projects p ON p.owner = u.id AND p.name = 'API' ORDER BY u.name;
--- {"u.name":"Ana","project":"API"}
--- {"u.name":"Morgan","project":null}
+-- {"u.name":"A02","project":"API"}
+-- {"u.name":"M00001","project":null}
 
 SELECT u.name FROM users u JOIN projects p ON p.owner > u.id;
 -- error: DB_ERR_SYNTAX: JOIN ... ON requires an equality condition
@@ -341,13 +343,13 @@ when you need a particular one. Records whose grouped field is missing or null f
 which `ORDER BY` puts first.
 
 ```sql
-PUT people:1 {"city":"Miami"};            -- {"id":"1"}
-PUT people:2 {"city":"Miami"};            -- {"id":"2"}
+PUT people:1 {"city":"M-001"};            -- {"id":"1"}
+PUT people:2 {"city":"M-001"};            -- {"id":"2"}
 PUT people:7 {};                          -- {"id":"7"}
 PUT people:8 {"city":null};               -- {"id":"8"}
 SELECT city, min(id) AS first, COUNT(*) AS n FROM people GROUP BY city ORDER BY city;
 -- {"city":null,"first":"7","n":2}
--- {"city":"Miami","first":"1","n":2}
+-- {"city":"M-001","first":"1","n":2}
 ```
 
 **ORDER BY** sorts by expressions. `ORDER BY id` is the order `<` and `>` compare ids in:
@@ -363,7 +365,7 @@ It needs a list of columns (not `*`), and a number past the list is refused.
 ```sql
 SELECT city, COUNT(*) AS n FROM people GROUP BY 1 ORDER BY 2 DESC, 1;
 -- {"city":null,"n":2}
--- {"city":"Miami","n":2}
+-- {"city":"M-001","n":2}
 ```
 
 To page through a collection, give the last id of the page before:
@@ -382,13 +384,13 @@ gives a query a name for the statement that follows. Its rows are the source; it
 their names, are the fields. The examples of this section use these records:
 
 ```sql
-PUT authors:ada {"name":"Ada","team":"core"};                  -- {"id":"ada"}
-PUT authors:bo {"name":"Bo","team":"docs"};                    -- {"id":"bo"}
-PUT authors:cy {"name":"Cy","team":"core"};                    -- {"id":"cy"}
-PUT posts:p1 {"title":"Pages","author":"ada","words":900};     -- {"id":"p1"}
-PUT posts:p2 {"title":"Guides","author":"bo","words":400};     -- {"id":"p2"}
+PUT authors:a01 {"name":"A01","team":"core"};                  -- {"id":"a01"}
+PUT authors:b2 {"name":"B2","team":"docs"};                    -- {"id":"b2"}
+PUT authors:c1 {"name":"C1","team":"core"};                    -- {"id":"c1"}
+PUT posts:p1 {"title":"Pages","author":"a01","words":900};     -- {"id":"p1"}
+PUT posts:p2 {"title":"Guides","author":"b2","words":400};     -- {"id":"p2"}
 PUT posts:p3 {"title":"Draft","words":120};                    -- {"id":"p3"}
-PUT posts:p4 {"title":"Trees","author":"ada","words":1500};    -- {"id":"p4"}
+PUT posts:p4 {"title":"Trees","author":"a01","words":1500};    -- {"id":"p4"}
 ```
 
 **In `FROM`.** Filter, sort or aggregate what another query returns:
@@ -396,7 +398,7 @@ PUT posts:p4 {"title":"Trees","author":"ada","words":1500};    -- {"id":"p4"}
 ```sql
 SELECT author, n FROM (SELECT author, count(*) AS n FROM posts GROUP BY author) AS c
 WHERE n > 1;
--- {"author":"ada","n":2}
+-- {"author":"a01","n":2}
 
 SELECT title, words FROM (SELECT title, words FROM posts ORDER BY words DESC LIMIT 3) AS top
 WHERE words < 1000;
@@ -415,8 +417,8 @@ SELECT a.name, c.n, c.words FROM authors a
 JOIN (SELECT author, count(*) AS n, sum(words) AS words FROM posts GROUP BY author) AS c
   ON c.author = a.id
 ORDER BY a.name;
--- {"a.name":"Ada","c.n":2,"c.words":2400}
--- {"a.name":"Bo","c.n":1,"c.words":400}
+-- {"a.name":"A01","c.n":2,"c.words":2400}
+-- {"a.name":"B2","c.n":1,"c.words":400}
 
 SELECT c.team, p.title
 FROM (SELECT id, team FROM authors WHERE team = 'core') AS c JOIN posts p ON p.author = c.id
@@ -430,18 +432,18 @@ ORDER BY p.title;
 ```sql
 WITH counts AS (SELECT author, count(*) AS n FROM posts GROUP BY author)
 SELECT a.name, c.n FROM authors a JOIN counts c ON c.author = a.id ORDER BY a.name;
--- {"a.name":"Ada","c.n":2}
--- {"a.name":"Bo","c.n":1}
+-- {"a.name":"A01","c.n":2}
+-- {"a.name":"B2","c.n":1}
 
 WITH core AS (SELECT id FROM authors WHERE team = 'core'),
      mine AS (SELECT title, author FROM posts WHERE author IN (SELECT id FROM core))
 SELECT * FROM mine ORDER BY title;
--- {"title":"Pages","author":"ada"}
--- {"title":"Trees","author":"ada"}
+-- {"title":"Pages","author":"a01"}
+-- {"title":"Trees","author":"a01"}
 
 WITH totals AS (SELECT author, sum(words) AS words FROM posts GROUP BY author)
 SELECT t.author, t.words FROM totals t WHERE t.words = (SELECT max(words) FROM totals);
--- {"t.author":"ada","t.words":2400}
+-- {"t.author":"a01","t.words":2400}
 
 SELECT title FROM posts
 WHERE author IN (WITH core AS (SELECT id FROM authors WHERE team = 'core') SELECT id FROM core)
@@ -466,16 +468,16 @@ The rules:
 ```sql
 SELECT x.id, x.name FROM
   (SELECT a.id, a.name FROM authors a JOIN posts p ON p.author = a.id WHERE p.words > 1000) AS x;
--- {"x.id":"ada","x.name":"Ada"}
+-- {"x.id":"a01","x.name":"A01"}
 
 SELECT * FROM
   (SELECT a.id, a.name FROM authors a JOIN posts p ON p.author = a.id WHERE p.words > 1000) AS x;
--- {"a.id":"ada","a.name":"Ada"}
+-- {"a.id":"a01","a.name":"A01"}
 
 SELECT x.author_id, x.post_id FROM
   (SELECT a.id AS author_id, p.id AS post_id
    FROM authors a JOIN posts p ON p.author = a.id WHERE p.words > 1000) AS x;
--- {"x.author_id":"ada","x.post_id":"p4"}
+-- {"x.author_id":"a01","x.post_id":"p4"}
 
 SELECT title, missing, id FROM (SELECT title FROM posts ORDER BY title LIMIT 2) AS p;
 -- {"title":"Draft","missing":null,"id":null}
@@ -504,7 +506,7 @@ SELECT title FROM (SELECT title, words FROM posts ORDER BY words DESC) AS p;
 ```sql
 WITH authors AS (SELECT id, name FROM authors WHERE team = 'docs')
 SELECT name FROM authors;
--- {"name":"Bo"}
+-- {"name":"B2"}
 
 WITH RECURSIVE t AS (SELECT id FROM posts) SELECT id FROM t;
 -- error: DB_ERR_SYNTAX: WITH RECURSIVE is not supported: walk a hierarchy with a traversal, FROM 'collection:id'->edge DEPTH n
@@ -529,14 +531,14 @@ both keep theirs; `u.*, p.*` reads the same. One `alias.*` gives that source's c
 their bare names:
 
 ```sql
-PUT users:ana {"name":"Ana","city":"Tampa"};        -- {"id":"ana"}
-PUT projects:api {"name":"API","owner":"ana"};      -- {"id":"api"}
+PUT users:a02 {"name":"A02","city":"T-001"};        -- {"id":"a02"}
+PUT projects:api {"name":"API","owner":"a02"};      -- {"id":"api"}
 
 SELECT * FROM users u JOIN projects p ON p.owner = u.id;
--- {"u.id":"ana","u.city":"Tampa","u.name":"Ana","p.id":"api","p.name":"API","p.owner":"ana"}
+-- {"u.id":"a02","u.city":"T-001","u.name":"A02","p.id":"api","p.name":"API","p.owner":"a02"}
 
 SELECT u.*, p.name FROM users u JOIN projects p ON p.owner = u.id;
--- {"id":"ana","city":"Tampa","name":"Ana","p.name":"API"}
+-- {"id":"a02","city":"T-001","name":"A02","p.name":"API"}
 ```
 
 ## Expressions
@@ -550,7 +552,7 @@ SELECT u.*, p.name FROM users u JOIN projects p ON p.owner = u.id;
 | Existence | `EXISTS (SELECT ...)`, `NOT EXISTS (SELECT ...)` |
 | Value of a query | `(SELECT item FROM ...)` |
 | Range | `x BETWEEN a AND b`, `x NOT BETWEEN a AND b` |
-| Pattern | `s LIKE 'Mi%'`, `s NOT LIKE '%x'`: case-sensitive; `%` matches any run, `_` one character; a `prefix%` pattern is fast with an index on the field |
+| Pattern | `s LIKE 'M-%'`, `s NOT LIKE '%x'`: case-sensitive; `%` matches any run, `_` one character; a `prefix%` pattern is fast with an index on the field |
 | Null test | `x IS NULL`, `x IS NOT NULL` |
 | Grouping | `( ... )` |
 
@@ -580,7 +582,7 @@ with a value of the other type matches nothing: write `id > 7`, not `id > '7'`.
 CREATE COLLECTION invoices ID INTEGER;                      -- (no rows)
 INSERT INTO invoices (id, doc) VALUES (7, {"total":70});    -- {"id":7}
 INSERT INTO invoices (id, doc) VALUES (8, {"total":80});    -- {"id":8}
-PUT users:morgan {"name":"Morgan"};                         -- {"id":"morgan"}
+PUT users:m00001 {"name":"M00001"};                         -- {"id":"m00001"}
 
 SELECT id FROM invoices WHERE id = 7;         -- {"id":7}
 SELECT id FROM invoices WHERE id = 7.0;       -- {"id":7}
@@ -590,7 +592,7 @@ SELECT id FROM invoices WHERE id != '7';
 -- {"id":8}
 SELECT id FROM invoices WHERE id > 7;         -- {"id":8}
 SELECT id FROM users WHERE id = 7;            -- (no rows)
-SELECT id FROM users WHERE id != 7;           -- {"id":"morgan"}
+SELECT id FROM users WHERE id != 7;           -- {"id":"m00001"}
 SELECT id FROM invoices WHERE total != 'x';   -- (no rows)   a field against another type is unknown
 ```
 
@@ -682,13 +684,13 @@ source in `FROM` or `JOIN` a query follows [Queries as sources](#queries-as-sour
 A subquery needs no index, whichever fields it compares. The examples use these records:
 
 ```sql
-PUT authors:ada {"name":"Ada","team":"core"};                              -- {"id":"ada"}
-PUT authors:bo {"name":"Bo","team":"docs"};                                -- {"id":"bo"}
-PUT authors:cy {"name":"Cy","team":"core"};                                -- {"id":"cy"}
+PUT authors:a01 {"name":"A01","team":"core"};                              -- {"id":"a01"}
+PUT authors:b2 {"name":"B2","team":"docs"};                                -- {"id":"b2"}
+PUT authors:c1 {"name":"C1","team":"core"};                                -- {"id":"c1"}
 PUT tags:t1 {"name":"storage"};                                            -- {"id":"t1"}
 PUT tags:t2 {"name":"howto"};                                              -- {"id":"t2"}
-PUT posts:p1 {"title":"Pages","author":"ada","tags":["t1","t2"],"words":900};  -- {"id":"p1"}
-PUT posts:p2 {"title":"Guides","author":"bo","tags":["t2"],"words":400};   -- {"id":"p2"}
+PUT posts:p1 {"title":"Pages","author":"a01","tags":["t1","t2"],"words":900};  -- {"id":"p1"}
+PUT posts:p2 {"title":"Guides","author":"b2","tags":["t2"],"words":400};   -- {"id":"p2"}
 PUT posts:p3 {"title":"Draft","words":120};                                -- {"id":"p3"}
 ```
 
@@ -703,8 +705,8 @@ SELECT id FROM posts WHERE author NOT IN (SELECT id FROM authors WHERE team = 'c
 
 SELECT id, name FROM authors WHERE id IN (SELECT author FROM posts WHERE words > 300)
 ORDER BY name;
--- {"id":"ada","name":"Ada"}
--- {"id":"bo","name":"Bo"}
+-- {"id":"a01","name":"A01"}
+-- {"id":"b2","name":"B2"}
 
 SELECT id FROM posts WHERE tags IN (SELECT id FROM tags WHERE name = 'storage');
 -- {"id":"p1"}
@@ -716,11 +718,11 @@ SELECT id FROM posts WHERE author IN (SELECT id, name FROM authors);
 **`EXISTS` and `NOT EXISTS`**: does the query return a row?
 
 ```sql
-SELECT id FROM tags WHERE EXISTS (SELECT id FROM posts WHERE author = 'bo');
+SELECT id FROM tags WHERE EXISTS (SELECT id FROM posts WHERE author = 'b2');
 -- {"id":"t1"}
 -- {"id":"t2"}
 
-SELECT id FROM tags WHERE NOT EXISTS (SELECT id FROM posts WHERE author = 'bo');
+SELECT id FROM tags WHERE NOT EXISTS (SELECT id FROM posts WHERE author = 'b2');
 -- (no rows)
 
 SELECT id FROM tags WHERE EXISTS (SELECT count(*) FROM posts WHERE author = 'nobody');
@@ -731,7 +733,7 @@ SELECT id FROM tags WHERE EXISTS (SELECT count(*) FROM posts WHERE author = 'nob
 **A subquery as a value**: one item, at most one row.
 
 ```sql
-SELECT id, title FROM posts WHERE author = (SELECT id FROM authors WHERE name = 'Ada');
+SELECT id, title FROM posts WHERE author = (SELECT id FROM authors WHERE name = 'A01');
 -- {"id":"p1","title":"Pages"}
 
 SELECT title, words FROM posts WHERE words > (SELECT avg(words) FROM posts);
@@ -801,39 +803,39 @@ records:
 ```sql
 SELECT id FROM authors a
 WHERE EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id AND p.title = 'Pages');
--- {"id":"ada"}
+-- {"id":"a01"}
 
 SELECT id, name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id);
--- {"id":"cy","name":"Cy"}
+-- {"id":"c1","name":"C1"}
 
 SELECT id FROM posts p WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = p.author);
 -- {"id":"p3"}
 
 SELECT a.name, (SELECT count(*) FROM posts p WHERE p.author = a.id) AS posts
 FROM authors a ORDER BY a.name;
--- {"a.name":"Ada","posts":1}
--- {"a.name":"Bo","posts":1}
--- {"a.name":"Cy","posts":0}
+-- {"a.name":"A01","posts":1}
+-- {"a.name":"B2","posts":1}
+-- {"a.name":"C1","posts":0}
 
 SELECT a.name, (SELECT max(words) FROM posts p WHERE p.author = a.id) AS longest
 FROM authors a ORDER BY a.name;
--- {"a.name":"Ada","longest":900}
--- {"a.name":"Bo","longest":400}
--- {"a.name":"Cy","longest":null}
+-- {"a.name":"A01","longest":900}
+-- {"a.name":"B2","longest":400}
+-- {"a.name":"C1","longest":null}
 
 SELECT id, title FROM posts p WHERE p.title > (SELECT name FROM authors a WHERE a.id = p.author);
 -- {"id":"p1","title":"Pages"}
 -- {"id":"p2","title":"Guides"}
 
 SELECT id FROM authors a WHERE 't1' IN (SELECT tags FROM posts p WHERE p.author = a.id);
--- {"id":"ada"}
+-- {"id":"a01"}
 
 SELECT id FROM posts p WHERE p.author IN (SELECT id FROM authors a WHERE a.name < p.title);
 -- {"id":"p1"}
 -- {"id":"p2"}
 ```
 
-`NOT EXISTS` asks for records with no related record (`cy` has no post, `p3` has no author),
+`NOT EXISTS` asks for records with no related record (`c1` has no post, `p3` has no author),
 as a `LEFT JOIN` with `WHERE b.id IS NULL` does. `p3` is missing from the
 sixth result because its subquery returns no row, so the comparison is with `NULL`.
 
@@ -845,10 +847,10 @@ sixth result because its subquery returns no row, so the comparison is with `NUL
 ```sql
 SELECT id FROM authors
 WHERE EXISTS (SELECT 1 FROM posts p WHERE p.author = authors.id AND p.title = 'Guides');
--- {"id":"bo"}
+-- {"id":"b2"}
 
 SELECT id FROM authors a WHERE EXISTS (SELECT 1 FROM posts WHERE author = a.id AND title = 'Guides');
--- {"id":"bo"}
+-- {"id":"b2"}
 
 SELECT id FROM authors a WHERE EXISTS (SELECT 1 FROM posts a WHERE a.author = a.id);
 -- (no rows)
@@ -871,16 +873,16 @@ UPDATE authors SET posts = (SELECT count(*) FROM posts p WHERE p.author = author
 -- {"affected":3}
 
 SELECT id, posts FROM authors ORDER BY name;
--- {"id":"ada","posts":1}
--- {"id":"bo","posts":1}
--- {"id":"cy","posts":0}
+-- {"id":"a01","posts":1}
+-- {"id":"b2","posts":1}
+-- {"id":"c1","posts":0}
 
 DELETE FROM authors WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = authors.id);
 -- {"affected":1}
 
 SELECT id FROM authors ORDER BY name;
--- {"id":"ada"}
--- {"id":"bo"}
+-- {"id":"a01"}
+-- {"id":"b2"}
 ```
 
 - **Policies** name the record they judge by its collection:
@@ -898,7 +900,7 @@ SELECT id FROM authors ORDER BY name;
 | Function | Result |
 | --- | --- |
 | `lower(s)`, `upper(s)` | case-changed string |
-| `trim(s)`, `ltrim(s)`, `rtrim(s)` | the string without the spaces at both ends, at its start, at its end (`trim('  Ada ')` is `'Ada'`); with a second argument, without any of that argument's characters there (`trim('--Ada-', '-')` is `'Ada'`, `rtrim('a.txt', 'tx.')` is `'a'`). Only the space character is a space: a tab or a line break stays unless named. `NULL` for anything that is not a string |
+| `trim(s)`, `ltrim(s)`, `rtrim(s)` | the string without the spaces at both ends, at its start, at its end (`trim('  A01 ')` is `'A01'`); with a second argument, without any of that argument's characters there (`trim('--A01-', '-')` is `'A01'`, `rtrim('a.txt', 'tx.')` is `'a'`). Only the space character is a space: a tab or a line break stays unless named. `NULL` for anything that is not a string |
 | `substr(s, start[, length])`, `substring(...)` | part of a string, counted in characters from 1: `substr('database', 5)` is `'base'`, `substr('database', 1, 4)` is `'data'`. A negative `start` counts from the end (`substr('database', -4)` is `'base'`), a negative `length` takes the characters before `start` (`substr('database', 5, -2)` is `'ta'`). `NULL` when `s` is not a string or a number is not whole |
 | `replace(s, from, to)` | the string with every `from` replaced by `to` (`replace('a-b-c', '-', '+')` is `'a+b+c'`); an empty `from` changes nothing |
 | `a \|\| b`, `concat(a, b, ...)`, `concat_ws(sep, a, b, ...)` | the values as one string; a number joins as it is written (`'n' \|\| 5` is `'n5'`). `\|\|` is `NULL` when either side is, `concat` leaves a `NULL` out, `concat_ws` puts `sep` between what is there (`concat_ws('-', 'a', NULL, 'b')` is `'a-b'`) |
@@ -942,19 +944,19 @@ separately, `ORDER BY` puts the rows of a group in order. The statement's own `O
 
 ```sql
 CREATE COLLECTION sales ID INTEGER;
-PUT sales:1 {"region":"north","rep":"Ana","amount":120};   -- {"id":1}
-PUT sales:2 {"region":"north","rep":"Ben","amount":300};   -- {"id":2}
-PUT sales:3 {"region":"north","rep":"Cy","amount":300};    -- {"id":3}
-PUT sales:4 {"region":"south","rep":"Dee","amount":80};    -- {"id":4}
-PUT sales:5 {"region":"south","rep":"Eli","amount":210};   -- {"id":5}
+PUT sales:1 {"region":"north","rep":"A02","amount":120};   -- {"id":1}
+PUT sales:2 {"region":"north","rep":"B01","amount":300};   -- {"id":2}
+PUT sales:3 {"region":"north","rep":"C1","amount":300};    -- {"id":3}
+PUT sales:4 {"region":"south","rep":"D01","amount":80};    -- {"id":4}
+PUT sales:5 {"region":"south","rep":"E02","amount":210};   -- {"id":5}
 
 SELECT rep, amount, row_number() OVER (PARTITION BY region ORDER BY amount DESC) AS place,
        rank() OVER (PARTITION BY region ORDER BY amount DESC) AS rank FROM sales ORDER BY id;
--- {"rep":"Ana","amount":120,"place":3,"rank":3}
--- {"rep":"Ben","amount":300,"place":1,"rank":1}
--- {"rep":"Cy","amount":300,"place":2,"rank":1}
--- {"rep":"Dee","amount":80,"place":2,"rank":2}
--- {"rep":"Eli","amount":210,"place":1,"rank":1}
+-- {"rep":"A02","amount":120,"place":3,"rank":3}
+-- {"rep":"B01","amount":300,"place":1,"rank":1}
+-- {"rep":"C1","amount":300,"place":2,"rank":1}
+-- {"rep":"D01","amount":80,"place":2,"rank":2}
+-- {"rep":"E02","amount":210,"place":1,"rank":1}
 
 SELECT id, amount, SUM(amount) OVER (ORDER BY id) AS running, lag(amount) OVER (ORDER BY id) AS before FROM sales ORDER BY id;
 -- {"id":1,"amount":120,"running":120,"before":null}
@@ -964,11 +966,11 @@ SELECT id, amount, SUM(amount) OVER (ORDER BY id) AS running, lag(amount) OVER (
 -- {"id":5,"amount":210,"running":1010,"before":80}
 
 SELECT rep, amount, SUM(amount) OVER (PARTITION BY region) AS region_total, COUNT(*) OVER () AS all_rows FROM sales ORDER BY id;
--- {"rep":"Ana","amount":120,"region_total":720,"all_rows":5}
--- {"rep":"Ben","amount":300,"region_total":720,"all_rows":5}
--- {"rep":"Cy","amount":300,"region_total":720,"all_rows":5}
--- {"rep":"Dee","amount":80,"region_total":290,"all_rows":5}
--- {"rep":"Eli","amount":210,"region_total":290,"all_rows":5}
+-- {"rep":"A02","amount":120,"region_total":720,"all_rows":5}
+-- {"rep":"B01","amount":300,"region_total":720,"all_rows":5}
+-- {"rep":"C1","amount":300,"region_total":720,"all_rows":5}
+-- {"rep":"D01","amount":80,"region_total":290,"all_rows":5}
+-- {"rep":"E02","amount":210,"region_total":290,"all_rows":5}
 ```
 
 A window function stands in the item list only. To filter on one, as in "the best of every
@@ -977,8 +979,8 @@ group", put the query in `FROM`:
 ```sql
 SELECT rep, amount FROM (SELECT rep, amount, row_number() OVER (PARTITION BY region ORDER BY amount DESC, id) AS place FROM sales) AS x
 WHERE place = 1 ORDER BY rep;
--- {"rep":"Ben","amount":300}
--- {"rep":"Eli","amount":210}
+-- {"rep":"B01","amount":300}
+-- {"rep":"E02","amount":210}
 ```
 
 Refused with `DB_ERR_SYNTAX`: a window function in `WHERE`, `ON`, `GROUP BY`, `HAVING` or
@@ -1036,12 +1038,12 @@ A statement outside `BEGIN` is its own transaction. A write statement that retur
 statement inside an open transaction leaves the transaction open; roll it back or keep going.
 
 ```sql
-PUT authors:ada {"name":"Ada"};                         -- {"id":"ada"}
+PUT authors:a01 {"name":"A01"};                         -- {"id":"a01"}
 BEGIN;                                                  -- (no rows)
-PUT authors:bo {"name":"Bo"};                           -- {"id":"bo"}
-INSERT INTO authors (id, doc) VALUES ('ada', {});
--- error: DB_ERR_EXISTS: record authors:ada exists already
-PUT authors:cy {"name":"Cy"};                           -- {"id":"cy"}
+PUT authors:b2 {"name":"B2"};                           -- {"id":"b2"}
+INSERT INTO authors (id, doc) VALUES ('a01', {});
+-- error: DB_ERR_EXISTS: record authors:a01 exists already
+PUT authors:c1 {"name":"C1"};                           -- {"id":"c1"}
 COMMIT;                                                 -- (no rows)
 SELECT count(*) AS n FROM authors;                      -- {"n":3}
 ```
@@ -1049,6 +1051,9 @@ SELECT count(*) AS n FROM authors;                      -- {"n":3}
 ## Schema
 
 ### CREATE COLLECTION name [ID UUID | ID INTEGER [START n] | ID STRING] [STRICT] [(fields)]
+
+In field declarations `INT` means `INTEGER`, `FLOAT` and `REAL` mean `NUMBER`,
+`STRING` means `TEXT`, `BOOLEAN` means `BOOL` and `JSON` means `OBJECT`.
 
 Creates an empty collection with an id kind (default `ID UUID`). Collections are also created
 implicitly, with `ID UUID`, by the first write into them or the first index on them. The kind is fixed: `CREATE COLLECTION`
@@ -1115,7 +1120,7 @@ CREATE COLLECTION posts ID INTEGER (
   tag     REF tags                        -- ON DELETE RESTRICT, the default
 );
 -- (no rows)
-INSERT INTO authors (doc) VALUES ({"name":"Ada"});                        -- {"id":1}
+INSERT INTO authors (doc) VALUES ({"name":"A01"});                        -- {"id":1}
 PUT tags:howto {"label":"How-to"};                                        -- {"id":"howto"}
 INSERT INTO posts (doc) VALUES ({"title":"Hello","author":1,"tag":"howto"});   -- {"id":1}
 
@@ -1288,6 +1293,8 @@ forms (`deploy` finds `deploying`). With `TRIGRAM` (one field), an index for `si
 
 ### CREATE VECTOR INDEX name ON collection(path) DIMS n [METRIC cosine|l2|dot] [LISTS k]
 
+The metric aliases `euclidean` and `ip` select `l2` and `dot` respectively.
+
 Indexes the field's array of numbers for `distance()`. `LISTS k` makes the search approximate
 over `k` partitions, for large collections; without it the search is exact. The partitions
 are learned from the vectors there are: an index created on fewer than `k` of them searches
@@ -1349,13 +1356,13 @@ policy's collection (`posts.author` in a policy on `posts`;
 | `ANALYZE;` | refresh the statistics about your data that the choice between indexes relies on; no rows |
 
 ```sql
-PUT users:1 {"city":"Miami"};                 -- {"id":"1"}
-PUT users:2 {"city":"Tampa"};                 -- {"id":"2"}
+PUT users:1 {"city":"M-001"};                 -- {"id":"1"}
+PUT users:2 {"city":"T-001"};                 -- {"id":"2"}
 CREATE INDEX users_city ON users(city);       -- (no rows)
 
-EXPLAIN SELECT id FROM users WHERE city = 'Miami';
+EXPLAIN SELECT id FROM users WHERE city = 'M-001';
 -- {"depth":0,"operator":"Project","detail":"id","est_rows":1}
--- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'Miami')","est_rows":1}
+-- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'M-001')","est_rows":1}
 ```
 
 `depth` nests a step under the one it feeds, `operator` names the step, `detail` says what it

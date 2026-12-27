@@ -7,6 +7,9 @@ the rules that differ from SQL databases you may know, and the patterns to gener
 into your assistant's context, or point the assistant at `llms.txt` on the website, which links
 every documentation page, and `llms-full.txt`, which holds them all in one file.
 
+Use the [SQL cookbook](query-cookbook.md) for tested query combinations and
+the [field guide](field-types.md) for types and indexes.
+
 ## What edbe is
 
 - An embedded database: a library your application opens as a file (`app.edbe`) or in memory
@@ -28,13 +31,13 @@ every documentation page, and `llms-full.txt`, which holds them all in one file.
    `INSERT INTO users (name, email) VALUES (?, ?)` writes one of those top-level fields, a
    field given `NULL` left out. `doc` and a field list do not mix.
 3. **`id` is the bare id, typed by the collection.** In `WHERE`, `JOIN ... ON` and results, `id`
-   is `'ada'` or `7`, never `'users:ada'`; `WHERE id = 'users:ada'` matches nothing. In an
+   is `'a01'` or `7`, never `'users:a01'`; `WHERE id = 'users:a01'` matches nothing. In an
    `ID INTEGER` collection the id is a number: `id = 7` matches, `id = '7'` and a parameter
    bound to the text `"7"` match nothing. In other collections the id is text and no number
    equals it. Bind the id with the type `insert` returned.
-4. **Addresses only in key-value and graph statements.** `GET users:ada`, `PUT users:ada {...}`,
-   `DELETE users:ada`, `LINK users:ada ->follows-> users:bo` and traversal sources
-   (`FROM users:ada->follows`) take `collection:id`, with the id spelled either way
+4. **Addresses only in key-value and graph statements.** `GET users:a01`, `PUT users:a01 {...}`,
+   `DELETE users:a01`, `LINK users:a01 ->follows-> users:b2` and traversal sources
+   (`FROM users:a01->follows`) take `collection:id`, with the id spelled either way
    (`users:7`).
 5. **Always bind values** with `?` and pass parameters. Do not build SQL strings from user
    input. A parameter can start a traversal in either direction (`FROM ?->follows`,
@@ -132,7 +135,7 @@ CREATE VECTOR INDEX docs_vec ON docs(embedding) DIMS 1536 METRIC cosine;
 INSERT INTO users (doc) VALUES (?);                    -- returns {"id": 1}
 INSERT INTO users (id, doc) VALUES (?, ?);             -- returns {"id": <the id>}
 INSERT INTO users (name, role) VALUES (?, ?);          -- the document as its fields; returns {"id": 2}
-PUT users:7 {"name":"Ada"};                            -- create or replace; returns {"id": 7}
+PUT users:7 {"name":"A01"};                            -- create or replace; returns {"id": 7}
 UPDATE users SET role = ?, profile.city = ? WHERE id = ?;   -- returns {"affected": 1}, or 0 when no record matched
 DELETE FROM users WHERE id = ?;                        -- returns {"affected": 1}, or 0
 DELETE users:7;
@@ -143,7 +146,7 @@ SELECT id, name FROM users WHERE role = ? ORDER BY name LIMIT ? OFFSET ?;
 SELECT p.title, u.name FROM posts p JOIN users u ON u.id = p.author;   -- joins need no index
 SELECT role, COUNT(*) AS n FROM users GROUP BY role HAVING n > 1;
 SELECT name FROM users WHERE any(tags, '=', 'go');
-SELECT name FROM users WHERE name LIKE 'Ad%' AND profile.city IS NOT NULL;
+SELECT name FROM users WHERE name LIKE 'A0%' AND profile.city IS NOT NULL;
 
 -- subqueries
 SELECT title FROM posts WHERE author IN (SELECT id FROM users WHERE role = 'admin');
@@ -157,11 +160,11 @@ WITH counts AS (SELECT author, COUNT(*) AS n FROM posts GROUP BY author)
 SELECT u.name, c.n FROM users u JOIN counts c ON c.author = u.id;
 
 -- graph
-LINK people:ada ->follows-> people:bo;
-SELECT name FROM people:ada->follows;                  -- forward
-SELECT name FROM people:bo<-follows;                   -- reverse
-SELECT name FROM people:ada->follows DEPTH 3;          -- up to 3 hops
-UNLINK people:ada ->follows-> people:bo;
+LINK people:a01 ->follows-> people:b2;
+SELECT name FROM people:a01->follows;                  -- forward
+SELECT name FROM people:b2<-follows;                   -- reverse
+SELECT name FROM people:a01->follows DEPTH 3;          -- up to 3 hops
+UNLINK people:a01 ->follows-> people:b2;
 
 -- search
 SELECT id, title FROM posts WHERE match(body, ?) ORDER BY rank() DESC LIMIT 10;
@@ -181,15 +184,15 @@ const { Database } = require("edbe");
 const db = new Database("app.edbe");                    // or ":memory:" in tests
 db.execute("CREATE COLLECTION users ID INTEGER;");     // undefined
 
-const id = db.insert("users", { name: "Ada" });         // 1 (a UUID string without ID INTEGER)
-const rows = db.query("SELECT id, name FROM users WHERE name = ?", ["Ada"]);
-// [ { id: 1, name: "Ada" } ]
-const one = db.get(`users:${id}`);                      // { id: 1, name: "Ada" }, or null
-db.execute("UPDATE users SET name = ? WHERE id = ?", ["Ada L.", id]);   // undefined
+const id = db.insert("users", { name: "A01" });         // 1 (a UUID string without ID INTEGER)
+const rows = db.query("SELECT id, name FROM users WHERE name = ?", ["A01"]);
+// [ { id: 1, name: "A01" } ]
+const one = db.get(`users:${id}`);                      // { id: 1, name: "A01" }, or null
+db.execute("UPDATE users SET name = ? WHERE id = ?", ["A01 L.", id]);   // undefined
 
 const select = db.prepare("SELECT name FROM users WHERE id = ?");
-select.get([id]);                                       // { name: "Ada L." }, or null
-select.all([id]);                                       // [ { name: "Ada L." } ]
+select.get([id]);                                       // { name: "A01 L." }, or null
+select.all([id]);                                       // [ { name: "A01 L." } ]
 select.run([id]);                                       // undefined
 select.finalize();                                      // undefined
 
@@ -200,7 +203,7 @@ const total = db.transaction((tx) => {
 // total === 1
 
 const rowsAsync = await db.queryAsync("SELECT * FROM users");   // off the event loop
-// [ { id: 1, name: "Ada L." } ]
+// [ { id: 1, name: "A01 L." } ]
 db.close();                                             // undefined
 ```
 

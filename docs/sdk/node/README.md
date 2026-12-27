@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Ingest a batch and stream a report](best-practices.md)
+
 The JavaScript package runs on Node and Bun. Both load the Node-API addon.
 Bun can also use the shared library through [`bun:ffi`](api.md#bun).
 
@@ -21,9 +23,9 @@ an array of row objects, even for one row; `insert` returns the generated id (a 
 number for an `ID INTEGER` collection); `execute`, `put` and `delete` return `undefined`.
 
 Two spellings of a record run through these pages. Its *address* is `collection:id`
-(`users:morgan`, `invoices:100`) and is what `get`, `put`, `delete`, `GET`, `PUT`, `DELETE`,
+(`users:m00001`, `invoices:100`) and is what `get`, `put`, `delete`, `GET`, `PUT`, `DELETE`,
 `LINK`, traversal starts and `setPrincipal` take. Its *id* is the part after the colon
-(`"morgan"`, `100`) and is what the `id` column carries, what `insert` returns, and what
+(`"m00001"`, `100`) and is what the `id` column carries, what `insert` returns, and what
 `WHERE id = ?` compares against.
 
 ## Install
@@ -62,41 +64,41 @@ const { Database } = require("edbe");
 const db = new Database("app.edbe");
 
 // Explicit ids: the address collection:id, created or replaced.
-db.put("users:morgan", { name: "Morgan", city: "Miami", age: 31 });    // undefined
+db.put("users:m00001", { name: "M00001", city: "M-001", age: 31 });    // undefined
 
 // Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 // A reference to a record in a known collection stores the bare id.
-const project = db.insert("projects", { name: "Docs", owner: "morgan" });
+const project = db.insert("projects", { name: "Docs", owner: "m00001" });
 // project === "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
 // Queries return arrays of plain objects; ? binds parameters in order.
-db.query("SELECT name FROM users WHERE city = ?", ["Miami"]);
-// [ { name: "Morgan" } ]
+db.query("SELECT name FROM users WHERE city = ?", ["M-001"]);
+// [ { name: "M00001" } ]
 
 // PUT and INSERT return the record's id as a row.
-db.query('PUT users:ana {"name":"Ana","city":"Miami"};');
-// [ { id: "ana" } ]
+db.query('PUT users:a02 {"name":"A02","city":"M-001"};');
+// [ { id: "a02" } ]
 
 // Edges link addresses; a traversal follows them.
-db.execute("LINK users:morgan ->owns-> ?", [`projects:${project}`]);   // undefined
-db.query("SELECT name FROM users:morgan->owns");
+db.execute("LINK users:m00001 ->owns-> ?", [`projects:${project}`]);   // undefined
+db.query("SELECT name FROM users:m00001->owns");
 // [ { name: "Docs" } ]
 
 // Records come back with their id; the address is built from the collection and the id.
 db.get(`projects:${project}`);
-// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "morgan" }
+// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "m00001" }
 
 // A reference field joins on the id column.
 db.query("SELECT p.name, u.name AS owner FROM projects p JOIN users u ON u.id = p.owner");
-// [ { "p.name": "Docs", owner: "Morgan" } ]
+// [ { "p.name": "Docs", owner: "M00001" } ]
 
 // Several writes, one commit. WHERE id = ? takes the id, not the address.
 db.transaction((tx) => {
-  tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", ["morgan"]);
-  tx.insert("events", { kind: "birthday", user: "morgan" });
+  tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", ["m00001"]);
+  tx.insert("events", { kind: "birthday", user: "m00001" });
 });                                                                       // undefined
-db.get("users:morgan");
-// { id: "morgan", age: 32, city: "Miami", name: "Morgan" }
+db.get("users:m00001");
+// { id: "m00001", age: 32, city: "M-001", name: "M00001" }
 
 db.close();
 ```
@@ -114,11 +116,11 @@ See [bulk loading](examples.md#5-bulk-loading-and-consistent-reads).
 
 ```js
 db.execute("CREATE COLLECTION invoices ID INTEGER START 100;");   // 100, 101, 102 ...
-db.execute("CREATE COLLECTION countries ID STRING;");             // ids you supply, never generated
+db.execute("CREATE COLLECTION zones ID STRING;");             // ids you supply, never generated
 db.insert("invoices", { total: 10 });                 // 100  (a number)
-db.put("countries:fr", { name: "France" });           // undefined
+db.put("zones:z1", { name: "Zone-F" });           // undefined
 db.query("SELECT id, total FROM invoices");           // [ { id: 100, total: 10 } ]
-db.query("SELECT id, collection FROM countries");     // [ { id: "fr", collection: "countries" } ]
+db.query("SELECT id, collection FROM zones");     // [ { id: "z1", collection: "zones" } ]
 ```
 
 In an `ID INTEGER` collection the id is a number everywhere: in rows, from `insert`, and in

@@ -10,11 +10,11 @@ Put the extracted `edbe` executable on your `PATH` or run it as `./edbe` from it
 ## Run statements
 
 ```sh
-edbe app.edbe 'PUT users:morgan {"name":"Morgan","city":"Miami"};'
-# {"id":"morgan"}
+edbe app.edbe 'PUT users:m00001 {"name":"M00001","city":"M-001"};'
+# {"id":"m00001"}
 
-edbe app.edbe 'SELECT name FROM users WHERE city = '"'"'Miami'"'"';'
-# {"name":"Morgan"}
+edbe app.edbe 'SELECT name FROM users WHERE city = '"'"'M-001'"'"';'
+# {"name":"M00001"}
 ```
 
 Each argument after the file is a script of one or more statements. The rows of the script's
@@ -91,11 +91,11 @@ EDBE_MODE=fast edbe events.edbe < import.sql
 stored and `--check`, `--compact` and backups work as always.
 
 ```sh
-EDBE_KEY="$(cat app.key)" edbe app.edbe "SELECT name, ssn FROM patients WHERE id = '1';"
+EDBE_KEY="$(cat app.key)" edbe app.edbe "SELECT name, token FROM profiles WHERE id = '1';"
 ```
 
 ```
-{"name":"Ana","ssn":"123-45-6789"}
+{"name":"A02","token":"demo-key-01"}
 ```
 
 ## Exit status

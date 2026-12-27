@@ -105,8 +105,8 @@ so no error check is needed for "does it exist".
 **Insert-or-ignore** (`INSERT` takes the bare id, not the address):
 
 ```go
-err := db.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "morgan", map[string]any{"name": "Morgan"})
-// DB_ERR_EXISTS: record users:morgan exists already
+err := db.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "m00001", map[string]any{"name": "M00001"})
+// DB_ERR_EXISTS: record users:m00001 exists already
 var e *edbe.Error
 if err != nil && !(errors.As(err, &e) && e.Status == edbe.StatusExists) {
 	return err
@@ -129,8 +129,8 @@ func register(db *edbe.DB, email string) (any, error) {
 	return id, err
 }
 
-register(db, "morgan@example.com")   // 01a1d6d0-31cb-7000-b2c8-63c9b43ff79b, nil
-register(db, "morgan@example.com")   // nil, email already registered
+register(db, "m00001@example.invalid")   // 01a1d6d0-31cb-7000-b2c8-63c9b43ff79b, nil
+register(db, "m00001@example.invalid")   // nil, email already registered
 ```
 
 **A reference as a business rule**: a write that names a missing record, and a delete of a
@@ -160,7 +160,7 @@ func withRetry(attempts int, fn func() error) error {
 	}
 }
 
-withRetry(3, func() error { return db.Put("users:ana", map[string]any{"name": "Ana"}) })   // nil
+withRetry(3, func() error { return db.Put("users:a02", map[string]any{"name": "A02"}) })   // nil
 ```
 
 **Transactions and errors**: a failed statement leaves the transaction open. With

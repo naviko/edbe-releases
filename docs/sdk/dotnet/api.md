@@ -11,16 +11,16 @@ Rows come three ways: as a class, record, struct or tuple of yours (`Query<T>`, 
 from a [Reader](#reader). In all three a number, a bool, text and bytes arrive as what they
 are, with no JSON written or parsed. Documents go in as JSON text or as any object
 `System.Text.Json` can serialise. A record's address is the string `collection:id`
-(`"users:morgan"`): `Get`, `Put`, `Delete`, `SetPrincipal`, `LINK` and traversal starts take
-it. The `id` column of a row is the record's own id (`"morgan"`; a number for an `ID INTEGER`
+(`"users:m00001"`): `Get`, `Put`, `Delete`, `SetPrincipal`, `LINK` and traversal starts take
+it. The `id` column of a row is the record's own id (`"m00001"`; a number for an `ID INTEGER`
 collection), which is also what `Insert` returns and what `WHERE id = ?` compares.
 
 The examples on this page run in order on one database that starts with:
 
 ```csharp
 using var db = new Database(":memory:");
-db.Put("users:morgan", new { name = "Morgan", city = "Miami", age = 31 });
-db.Put("users:ana", new { name = "Ana", city = "Miami", age = 27 });
+db.Put("users:m00001", new { name = "M00001", city = "M-001", age = 31 });
+db.Put("users:a02", new { name = "A02", city = "M-001", age = 27 });
 ```
 
 ## Database
@@ -65,7 +65,7 @@ order.
 ```csharp
 db.Execute("CREATE COLLECTION invoices ID INTEGER START 100;");
 db.Execute("PUT users:old {\"name\":\"Old\"};");                 // the {"id"} row is discarded
-db.Execute("UPDATE users SET age = ? WHERE id = ?", 32, "morgan");    // the bare id, not "users:morgan"
+db.Execute("UPDATE users SET age = ? WHERE id = ?", 32, "m00001");    // the bare id, not "users:m00001"
 db.Execute("BEGIN; DELETE users:old; COMMIT;");                    // a script
 ```
 
@@ -76,26 +76,26 @@ Runs the statements and returns the rows of the last row-producing one as a
 `DELETE FROM` returns one row, `{ "affected": n }`: the number of records it changed.
 
 ```csharp
-db.Query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "Miami");
-// [ { "name": "Morgan", "age": 32 }, { "name": "Ana", "age": 27 } ]
+db.Query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "M-001");
+// [ { "name": "M00001", "age": 32 }, { "name": "A02", "age": 27 } ]
 
 db.Query("PUT projects {\"name\":\"Docs\"};");
 // [ { "id": "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10" } ]
 
-db.Query("UPDATE users SET age = 32 WHERE id = 'morgan';");
+db.Query("UPDATE users SET age = 32 WHERE id = 'm00001';");
 // [ { "affected": 1 } ]
 
 db.Query("UPDATE users SET age = 32 WHERE id = 'nobody';");
 // [ { "affected": 0 } ]
 
-db.Query("GET users:morgan;");
-// [ { "id": "morgan", "age": 32, "city": "Miami", "name": "Morgan" } ]
+db.Query("GET users:m00001;");
+// [ { "id": "m00001", "age": 32, "city": "M-001", "name": "M00001" } ]
 
 db.Query("GET users:nobody;");
 // []
 
-db.Query("SELECT id, collection FROM users WHERE id = ?", "morgan");    // collection is a pseudo-column, not part of *
-// [ { "id": "morgan", "collection": "users" } ]
+db.Query("SELECT id, collection FROM users WHERE id = ?", "m00001");    // collection is a pseudo-column, not part of *
+// [ { "id": "m00001", "collection": "users" } ]
 
 db.Query("SELECT COUNT(*) AS n FROM users")[0].Get<long>("n");
 // 2
@@ -118,17 +118,17 @@ The same rows, each as a `T`.
 ```csharp
 record User(string Id, string Name, string City, int Age);
 
-db.Query<User>("SELECT * FROM users WHERE city = ? ORDER BY age DESC", "Miami");
-// [ User { Id = morgan, Name = Morgan, City = Miami, Age = 32 }, User { Id = ana, Name = Ana, City = Miami, Age = 27 } ]
+db.Query<User>("SELECT * FROM users WHERE city = ? ORDER BY age DESC", "M-001");
+// [ User { Id = m00001, Name = M00001, City = M-001, Age = 32 }, User { Id = a02, Name = A02, City = M-001, Age = 27 } ]
 
 db.Query<string>("SELECT name FROM users ORDER BY name");                        // one value a row: the first column
-// [ "Ana", "Morgan" ]
+// [ "A02", "M00001" ]
 
 db.Query<(string Name, int Age)>("SELECT name, age FROM users ORDER BY name");   // a tuple: the columns in order
-// [ ("Ana", 27), ("Morgan", 32) ]
+// [ ("A02", 27), ("M00001", 32) ]
 
-db.Query<User>("SELECT id, name FROM users WHERE id = ?", "ana");                // no city or age column
-// [ User { Id = ana, Name = Ana, City = , Age = 0 } ]
+db.Query<User>("SELECT id, name FROM users WHERE id = ?", "a02");                // no city or age column
+// [ User { Id = a02, Name = A02, City = , Age = 0 } ]
 
 db.Query<User>("SELECT id, name AS age FROM users");
 // throws InvalidCastException: column 1 (age) holds a String, not a whole number that fits Int64
@@ -171,11 +171,11 @@ reader when done. An implicit read snapshot ends when `Read()` returns false or
 the reader is disposed, whichever comes first.
 
 ```csharp
-using (var r = db.ExecuteReader("SELECT name, age FROM users WHERE city = ? ORDER BY age", "Miami"))
+using (var r = db.ExecuteReader("SELECT name, age FROM users WHERE city = ? ORDER BY age", "M-001"))
 {
     while (r.Read())
     {
-        string name = r.GetString(0);    // "Ana", then "Morgan"
+        string name = r.GetString(0);    // "A02", then "M00001"
         long age = r.GetInt64(1);        // 27, then 32
     }
 }
@@ -187,9 +187,9 @@ The first column of the first row as `T`, or `default(T)` when there is no row.
 
 ```csharp
 db.ExecuteScalar<long>("SELECT COUNT(*) FROM users");                    // 2
-db.ExecuteScalar<string>("SELECT name FROM users WHERE id = ?", "ana");  // "Ana"
-db.ExecuteScalar<string>("SELECT name FROM users WHERE id = ?", "bo");   // null
-db.ExecuteScalar<long?>("SELECT age FROM users WHERE id = ?", "bo");     // null
+db.ExecuteScalar<string>("SELECT name FROM users WHERE id = ?", "a02");  // "A02"
+db.ExecuteScalar<string>("SELECT name FROM users WHERE id = ?", "b2");   // null
+db.ExecuteScalar<long?>("SELECT age FROM users WHERE id = ?", "b2");     // null
 ```
 
 ### Get(string address), Get&lt;T&gt;(string address)
@@ -199,22 +199,22 @@ when the address does not exist or a policy hides it. `Get<T>` returns it as a `
 as [`Query<T>`](#querytstring-sql-params-object-args) fills one, or `default(T)`.
 
 ```csharp
-db.Get("users:morgan");          // { "id": "morgan", "age": 32, "city": "Miami", "name": "Morgan" }
+db.Get("users:m00001");          // { "id": "m00001", "age": 32, "city": "M-001", "name": "M00001" }
 db.Get("users:nobody");          // null
-db.Get<User>("users:morgan");    // User { Id = morgan, Name = Morgan, City = Miami, Age = 32 }
+db.Get<User>("users:m00001");    // User { Id = m00001, Name = M00001, City = M-001, Age = 32 }
 db.Get<User>("users:nobody");    // null
 ```
 
 ### Put(string address, string json) / Put<T>(string address, T doc)
 
 Stores the document at the address `collection:id`, creating or replacing the record.
-`Query($"PUT {address} {json};")` does the same write and returns `[ { "id": "lee" } ]` for
-`users:lee`.
+`Query($"PUT {address} {json};")` does the same write and returns `[ { "id": "l01" } ]` for
+`users:l01`.
 
 ```csharp
-db.Put("users:lee", new { name = "Lee", age = 40 });
-db.Put("users:lee", "{\"name\":\"Lee\",\"age\":41}");      // replaced
-db.Get("users:lee");                                        // { "id": "lee", "age": 41, "name": "Lee" }
+db.Put("users:l01", new { name = "L01", age = 40 });
+db.Put("users:l01", "{\"name\":\"L01\",\"age\":41}");      // replaced
+db.Get("users:l01");                                        // { "id": "l01", "age": 41, "name": "L01" }
 ```
 
 JSON has no NaN and no infinity: such a number in a document is stored as `null`, and a
@@ -233,9 +233,9 @@ and so does an address without a `:` (`malformed record key (expected collection
 same calls as statements:
 
 ```csharp
-db.Execute("PUT ? ?", "users:zoe", new { name = "Zoe" });     // any size up to the document limit
-db.Query("GET ?", "users:zoe");                              // [ { "id": "zoe", "name": "Zoe" } ]
-db.Execute("DELETE ?", "users:zoe");
+db.Execute("PUT ? ?", "users:z02", new { name = "Z02" });     // any size up to the document limit
+db.Query("GET ?", "users:z02");                              // [ { "id": "z02", "name": "Z02" } ]
+db.Execute("DELETE ?", "users:z02");
 ```
 
 ### Insert(string collection, string json) / Insert<T>(string collection, T doc)
@@ -246,6 +246,9 @@ record's id as a `RecordId`: text for a UUID collection, a number for an `ID INT
 The address to read the record back is `$"{collection}:{id}"`. Text passed as `json` that is
 not JSON is not refused: it is stored as a raw value (a row shows it as a hex string in the
 column `value`).
+
+`RecordId.Equals` and `GetHashCode()` use the id text. Compare the collection too when
+storing ids from several collections in a dictionary.
 
 A `RecordId` converts to `string` on its own and to `long` with a cast. Bound as a query
 parameter or stored as a field of a document, it is what the collection's id is (a number or
@@ -278,8 +281,8 @@ every reference that names it. Throws `DB_ERR_NOT_FOUND` when the address does n
 ([references](../../schemas.md#on-delete)).
 
 ```csharp
-db.Delete("users:lee");
-db.Delete("users:lee");     // throws EdbeException: DB_ERR_NOT_FOUND: no record users:lee
+db.Delete("users:l01");
+db.Delete("users:l01");     // throws EdbeException: DB_ERR_NOT_FOUND: no record users:l01
 ```
 
 ### Prepare(string sql)
@@ -289,7 +292,7 @@ each time. Dispose it when finished.
 
 ```csharp
 using var byCity = db.Prepare("SELECT name FROM users WHERE city = ? ORDER BY name");
-byCity.All("Miami");      // [ { "name": "Ana" }, { "name": "Morgan" } ]
+byCity.All("M-001");      // [ { "name": "A02" }, { "name": "M00001" } ]
 byCity.Get("Nowhere");    // null
 ```
 
@@ -420,7 +423,7 @@ other's.
 ```csharp
 using (var tx = db.Begin())
 {
-    tx.Execute("PUT users:kim {\"name\":\"Kim\"};");
+    tx.Execute("PUT users:k01 {\"name\":\"K01\"};");
     tx.Query("SELECT COUNT(*) AS n FROM users");      // [ { "n": 3 } ]  sees its own write
     tx.Commit();
 }
@@ -538,8 +541,8 @@ db.Execute("CREATE COLLECTION people ID INTEGER (name TEXT NOT NULL);");
 using (var ins = db.Prepare("INSERT INTO people (id, doc) VALUES (?, ?)"))
 {
     ins.RunMany(new[] {
-        new object?[] { 1, new { name = "Ada", gold = 10 } },
-        new object?[] { 2, new { name = "Bo", gold = 3 } },
+        new object?[] { 1, new { name = "A01", gold = 10 } },
+        new object?[] { 2, new { name = "B2", gold = 3 } },
     });                                                  // [ { "id": 1 }, { "id": 2 } ]
 }
 using (var spend = db.Prepare("UPDATE people SET gold = gold - ? WHERE id = ? AND gold >= ?"))
@@ -558,7 +561,7 @@ transaction, to be committed or rolled back with it.
 using (var ins = db.Prepare("INSERT INTO people (id, doc) VALUES (?, ?)"))
 {
     ins.RunMany(new[] {
-        new object?[] { 3, new { name = "Cy" } },
+        new object?[] { 3, new { name = "C1" } },
         new object?[] { 4, new { gold = 1 } },               // no name: refused
     });
     // throws EdbeException: DB_ERR_CONSTRAINT: constraint: people.name must not be null
@@ -621,20 +624,20 @@ value once and keep it, not again in every pass of a loop. It is an
 | `ToJson()`, `ToString()` | `string` | the row as the text of one JSON object |
 
 ```csharp
-db.Put("staff:lee", new { name = "Lee", age = 41, tags = new[] { "admin", "ops" }, address = new { city = "Tampa", zip = "33602" } });
-db.Put("staff:kim", new { name = "Kim", age = 29 });
+db.Put("staff:l01", new { name = "L01", age = 41, tags = new[] { "admin", "ops" }, address = new { city = "T-001", zip = "z0002" } });
+db.Put("staff:k01", new { name = "K01", age = 29 });
 
-var row = db.Query("SELECT id, name, age, tags, address, nick FROM staff WHERE id = ?", "lee")[0];
-// { "id": "lee", "name": "Lee", "age": 41, "tags": ["admin", "ops"], "address": { "city": "Tampa", "zip": "33602" }, "nick": null }
+var row = db.Query("SELECT id, name, age, tags, address, nick FROM staff WHERE id = ?", "l01")[0];
+// { "id": "l01", "name": "L01", "age": 41, "tags": ["admin", "ops"], "address": { "city": "T-001", "zip": "z0002" }, "nick": null }
 
-row["name"];                                   // "Lee"   (a string)
+row["name"];                                   // "L01"   (a string)
 row["age"];                                    // 41      (a long)
 row.Get<int>("age");                           // 41
 row.Get<double>("age");                        // 41
 row.Get<int?>("nick");                         // null
 row.IsNull("nick");                            // true
 row.Get<List<string>>("tags");                 // [ "admin", "ops" ]
-row.Get<Address>("address");                   // Address { City = Tampa, Zip = 33602 }   (record Address(string City, string Zip))
+row.Get<Address>("address");                   // Address { City = T-001, Zip = z0002 }   (record Address(string City, string Zip))
 row.Get<JsonElement>("tags").GetArrayLength(); // 2
 row.Get<int>("name");
 // throws InvalidCastException: column name holds a String, not a whole number that fits Int64
@@ -643,7 +646,7 @@ row["email"];
 row.Get<string>("email");                      // null  (a column the row does not have reads as NULL)
 
 db.Query("SELECT * FROM staff").Where(r => r.Get<int>("age") > 30).Select(r => r.Get<string>("name"));
-// [ "Lee" ]
+// [ "L01" ]
 ```
 
 LINQ over rows runs in your program, after the rows were read: a condition that can go
@@ -732,7 +735,7 @@ each statement numbers its own placeholders from 1.
 | `int`, `long` | 64-bit integer |
 | `ulong` | unsigned 64-bit integer |
 | `double`, `float` | double; NaN and infinities are `NULL` |
-| `string` | string; also ids (`WHERE id = ?` with `"morgan"`, `INSERT INTO users (id, doc) VALUES (?, ?)` with `"morgan"`) and addresses (`GET ?`, `PUT ? ?`, `DELETE ?`, `LINK ? ->t-> ?` with `"users:morgan"`, and the start of a traversal, `FROM ?->owns` or `FROM ?<-owns`) |
+| `string` | string; also ids (`WHERE id = ?` with `"m00001"`, `INSERT INTO users (id, doc) VALUES (?, ?)` with `"m00001"`) and addresses (`GET ?`, `PUT ? ?`, `DELETE ?`, `LINK ? ->t-> ?` with `"users:m00001"`, and the start of a traversal, `FROM ?->owns` or `FROM ?<-owns`) |
 | `RecordId` | a 64-bit integer for an `ID INTEGER` id, else a string |
 | `byte[]` | bytes; a row shows them as a hex string (`"0102"`) |
 | any other object | a JSON document, serialised with `System.Text.Json`: `PUT coll ?`, `INSERT INTO coll (doc) VALUES (?)`, vector arguments to `distance()` |
@@ -742,7 +745,7 @@ A parameter is a value, never SQL text: it cannot name a collection or a field.
 A lookup on `id` is typed by the collection. In an `ID INTEGER` collection `WHERE id = ?`
 finds record 100 when bound with the number `100` or with the `RecordId` that `Insert`
 returned, not with the text `"100"`. In a UUID or `ID STRING` collection the id is text:
-`"morgan"` finds `users:morgan`; `"users:morgan"` and the number `7` find nothing.
+`"m00001"` finds `users:m00001`; `"users:m00001"` and the number `7` find nothing.
 
 ## Rows and values
 
@@ -758,3 +761,24 @@ bytes are a hex string. `SELECT *` returns `id` and the document's fields;
 the record's collection is the pseudo-column `collection` (`SELECT id, collection FROM
 users`), which `*` does not include. A document field named `id` is shadowed by the record
 id in results and is reachable as `doc.id`.
+
+## Native interop
+
+`Edbe.Native` exposes low-level calls for hosts managing their own handles.
+Use the [C API reference](../../c-api.md) for signatures, status codes, buffer
+lifetimes and required cleanup. The P/Invoke functions use the same `db_*` names.
+The managed wrappers above handle pinning, error translation and disposal.
+
+| Managed type or call | Native contract |
+| --- | --- |
+| `DbOptions`, `db_options_init`, `db_open`, `db_close` | [Lifecycle and options](../../c-api.md#lifecycle). Initialize the struct before overriding fields. |
+| `DbSlice`, `DbValue`, `db_bind`, `db_stmt_run` | [Values](../../c-api.md#value-types) and [prepared statements](../../c-api.md#prepared-statements). `db_bind` accepts a reference or pointer. `db_stmt_run` accepts an `IntPtr` or `DbValue*` array. Keep the pointed-to storage stable through the call. |
+| `DbCompletion`, `DbPoolStats` | [Worker jobs](../../c-api.md#asynchronous-jobs). Root the delegate and context until completion and free the result. |
+| `DbStats` | [Handle statistics](../../c-api.md#lifecycle) and [maintenance](../../c-api.md#maintenance). |
+| `DbCommitFn`, `DbChange` | [Commit callbacks](../../c-api.md#change-sets). Keep the delegate rooted for as long as it can be called. Copy borrowed data before returning. |
+| `DbJournalInfo` | [Journal and replication](../../c-api.md#commit-journal-and-replication). Copy returned entries before another journal operation. |
+
+The low-level class omits `db_get`, `db_put`, `db_delete` and their `db_tx_*`
+counterparts, `db_column`, `db_value_copy`, `db_value_free`, `db_json_get` and
+`db_analyze`. Use the managed record methods, a reader, or `Execute("ANALYZE;")`
+for those application tasks.

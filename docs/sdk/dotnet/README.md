@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Save and load a game region](best-practices.md)
+
 The .NET 8+ package includes the native engine for your platform and uses
 `System.Text.Json` for documents and nested values.
 
@@ -22,9 +24,9 @@ of a type of yours; `Insert` returns the new record's id
 as a `RecordId` (it converts to `string`, and is a number in an `ID INTEGER` collection);
 `Execute`, `Put` and `Delete` return nothing. Generated UUIDs differ on every run.
 
-Two spellings of a record matter throughout: its **address** `collection:id` (`users:morgan`),
+Two spellings of a record matter throughout: its **address** `collection:id` (`users:m00001`),
 which is what `Get`, `Put`, `Delete`, `LINK`, traversals and `SetPrincipal` take, and its
-**id** (`morgan`), which is what the `id` column of every row holds, what `Insert` returns and
+**id** (`m00001`), which is what the `id` column of every row holds, what `Insert` returns and
 what `WHERE id = ?` compares against.
 
 ## Install
@@ -64,44 +66,44 @@ using Edbe;
 using var db = new Database("app.edbe");
 
 // Explicit ids: the address collection:id, created or replaced.
-db.Put("users:morgan", new { name = "Morgan", city = "Miami", age = 31 });
+db.Put("users:m00001", new { name = "M00001", city = "M-001", age = 31 });
 
 // Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 // A reference to a record in a fixed collection stores the bare id.
-string project = db.Insert("projects", new { name = "Docs", owner = "morgan" });
+string project = db.Insert("projects", new { name = "Docs", owner = "m00001" });
 // project == "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
 // Query returns rows: values by column name, as the types they are. Each ? binds one argument in order.
-var rows = db.Query("SELECT name FROM users WHERE city = ?", "Miami");
-// [ { "name": "Morgan" } ]
-string name = rows[0].Get<string>("name");    // "Morgan"
+var rows = db.Query("SELECT name FROM users WHERE city = ?", "M-001");
+// [ { "name": "M00001" } ]
+string name = rows[0].Get<string>("name");    // "M00001"
 
 // Query<T> fills a type of yours by column name: record User(string Id, string Name, string City, int Age);
-List<User> users = db.Query<User>("SELECT * FROM users WHERE city = ?", "Miami");
-// [ User { Id = morgan, Name = Morgan, City = Miami, Age = 31 } ]
+List<User> users = db.Query<User>("SELECT * FROM users WHERE city = ?", "M-001");
+// [ User { Id = m00001, Name = M00001, City = M-001, Age = 31 } ]
 
 // PUT and INSERT return the record's id as a row.
-db.Query("PUT users:ana {\"name\":\"Ana\",\"city\":\"Miami\"};");
-// [ { "id": "ana" } ]
+db.Query("PUT users:a02 {\"name\":\"A02\",\"city\":\"M-001\"};");
+// [ { "id": "a02" } ]
 
 // Relations are edges; a traversal follows them. LINK takes addresses.
-db.Execute("LINK users:morgan ->owns-> ?", $"projects:{project}");
-db.Query("SELECT name FROM users:morgan->owns");
+db.Execute("LINK users:m00001 ->owns-> ?", $"projects:{project}");
+db.Query("SELECT name FROM users:m00001->owns");
 // [ { "name": "Docs" } ]
 
 // Records come back with their id; null when absent. Get takes the address.
 db.Get($"projects:{project}");
-// { "id": "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", "name": "Docs", "owner": "morgan" }
+// { "id": "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", "name": "Docs", "owner": "m00001" }
 
 // Several writes, one commit. WHERE id = ? compares the bare id.
 using (var tx = db.Begin())
 {
-    tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "morgan");
-    tx.Insert("events", new { kind = "birthday", user = "morgan" });   // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"
+    tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001");
+    tx.Insert("events", new { kind = "birthday", user = "m00001" });   // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"
     tx.Commit();                       // without it, Dispose rolls back
 }
-db.Get("users:morgan");
-// { "id": "morgan", "age": 32, "city": "Miami", "name": "Morgan" }
+db.Get("users:m00001");
+// { "id": "m00001", "age": 32, "city": "M-001", "name": "M00001" }
 ```
 
 `Get` and `SELECT *` list a record's fields in name order, after `id`.
@@ -120,9 +122,9 @@ and generated IDs. See [bulk loading](examples.md#5-bulk-loading-and-consistent-
 
 ```csharp
 db.Execute("CREATE COLLECTION invoices ID INTEGER START 100;");   // 100, 101, 102 ...
-db.Execute("CREATE COLLECTION countries ID STRING;");             // ids you supply, never generated
+db.Execute("CREATE COLLECTION zones ID STRING;");             // ids you supply, never generated
 db.Insert("invoices", new { total = 10 });      // 100  (a RecordId; the address is invoices:100)
-db.Put("countries:fr", new { name = "France" });
+db.Put("zones:z1", new { name = "Zone-F" });
 db.Query("SELECT id, total FROM invoices");     // [ { "id": 100, "total": 10 } ]
 ```
 

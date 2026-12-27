@@ -5,11 +5,11 @@
 //! ```no_run
 //! use edbe::Database;
 //! let db = Database::open("app.edbe")?;
-//! db.put("users:ada", r#"{"name":"Ada","city":"Oslo","age":36}"#)?;
-//! let rows = db.query("SELECT name, age FROM users WHERE city = ?", &["Oslo".into()])?;
-//! assert_eq!(rows[0].get::<String>("name")?, "Ada");
+//! db.put("users:a01", r#"{"name":"A01","city":"O-01","age":36}"#)?;
+//! let rows = db.query("SELECT name, age FROM users WHERE city = ?", &["O-01".into()])?;
+//! assert_eq!(rows[0].get::<String>("name")?, "A01");
 //! let people: Vec<(String, i64)> = db.query_as("SELECT name, age FROM users", &[])?;
-//! assert_eq!(people, [("Ada".to_string(), 36)]);
+//! assert_eq!(people, [("A01".to_string(), 36)]);
 //! # Ok::<(), edbe::Error>(())
 //! ```
 //!
@@ -996,10 +996,10 @@ impl Database {
     ///
     /// ```
     /// let db = edbe::Database::open_with_key(":memory:", &edbe::Options::default(), b"0123456789abcdef0123456789abcdef")?;
-    /// db.execute("CREATE COLLECTION people (name TEXT, ssn ENCRYPTED)", &[])?;
-    /// db.execute("PUT people:1 {\"name\":\"Ada\",\"ssn\":\"111-11-1111\"}", &[])?;
-    /// let names: Vec<String> = db.query_as("SELECT name FROM people WHERE ssn = ?", &[edbe::Value::Text("111-11-1111")])?;
-    /// assert_eq!(names, ["Ada"]);
+    /// db.execute("CREATE COLLECTION people (name TEXT, token ENCRYPTED)", &[])?;
+    /// db.execute("PUT people:1 {\"name\":\"A01\",\"token\":\"demo-key-03\"}", &[])?;
+    /// let names: Vec<String> = db.query_as("SELECT name FROM people WHERE token = ?", &[edbe::Value::Text("demo-key-03")])?;
+    /// assert_eq!(names, ["A01"]);
     /// # Ok::<(), edbe::Error>(())
     /// ```
     pub fn open_with_key(path: &str, options: &Options, key: &[u8]) -> Result<Database> {
@@ -1098,7 +1098,7 @@ impl Database {
         self.owner().prepare(sql)
     }
 
-    /// Stores `doc` at the address `key` ("users:ada"), created or replaced. `doc` is JSON
+    /// Stores `doc` at the address `key` ("users:a01"), created or replaced. `doc` is JSON
     /// text (a document), or any other bytes, which are stored as they are (as `db_put` does).
     pub fn put(&self, key: &str, doc: impl AsRef<[u8]>) -> Result<()> {
         self.owner().put(key, doc.as_ref())
@@ -1487,7 +1487,7 @@ impl Statement<'_> {
     ///
     /// ```
     /// # let db = edbe::Database::open(":memory:")?;
-    /// # db.execute(r#"PUT users:ada {"name":"Ada","age":36}; PUT users:bo {"name":"Bo"};"#, &[])?;
+    /// # db.execute(r#"PUT users:a01 {"name":"A01","age":36}; PUT users:b2 {"name":"B2"};"#, &[])?;
     /// let by_age = db.prepare("SELECT id, name, age FROM users WHERE age >= ? OR age IS NULL ORDER BY id")?;
     /// let mut rows = by_age.rows(&[18.into()])?;
     /// let mut seen = Vec::new();
@@ -1496,7 +1496,7 @@ impl Statement<'_> {
     ///     let age: Option<i64> = row.get("age")?;
     ///     seen.push(format!("{name} {age:?}"));
     /// }
-    /// assert_eq!(seen, ["Ada Some(36)", "Bo None"]);
+    /// assert_eq!(seen, ["A01 Some(36)", "B2 None"]);
     /// # Ok::<(), edbe::Error>(())
     /// ```
     pub fn rows(&self, params: &[Value]) -> Result<Rows<'_>> {
@@ -1520,7 +1520,7 @@ impl Statement<'_> {
     }
 
     /// Runs the statement once for each list of parameters in `params_json`, the text of a JSON
-    /// array of arrays (`[[1,{"name":"Ann"}],[2,{"name":"Bob"}]]`; an object or an array is
+    /// array of arrays (`[[1,{"name":"A03"}],[2,{"name":"B03"}]]`; an object or an array is
     /// bound as a document), in one call, and returns the rows of every run as one JSON array.
     /// A batch that writes is one transaction, committed once: a run that fails ends the call
     /// with its error and nothing of the batch is kept. On a statement of a transaction the

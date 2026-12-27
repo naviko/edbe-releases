@@ -17,11 +17,11 @@ db.execute(`
   CREATE INDEX idx_task_status ON tasks(status, due);
 `);                                                                          // undefined
 
-db.put("users:morgan", { name: "Morgan", email: "morgan@example.com" });     // undefined
+db.put("users:m00001", { name: "M00001", email: "m00001@example.invalid" });     // undefined
 
 // A task's owner is a user id: the collection is fixed, so the bare id is stored.
-const t1 = db.insert("tasks", { title: "Write docs", status: "open", due: "2026-11-10", owner: "morgan" });
-const t2 = db.insert("tasks", { title: "Ship", status: "open", due: "2026-11-12", owner: "morgan" });
+const t1 = db.insert("tasks", { title: "Write docs", status: "open", due: "2026-11-10", owner: "m00001" });
+const t2 = db.insert("tasks", { title: "Ship", status: "open", due: "2026-11-12", owner: "m00001" });
 // t1 === 1, t2 === 2   (numbers: the collection is ID INTEGER)
 
 db.query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", ["open"]);
@@ -29,14 +29,14 @@ db.query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", ["open"]);
 
 db.execute("UPDATE tasks SET status = 'done', done_at = ? WHERE id = ?", ["2026-11-09", t1]);   // undefined
 db.get(`tasks:${t1}`);                                                // the address: collection:id
-// { id: 1, done_at: "2026-11-09", due: "2026-11-10", owner: "morgan", status: "done", title: "Write docs" }
+// { id: 1, done_at: "2026-11-09", due: "2026-11-10", owner: "m00001", status: "done", title: "Write docs" }
 
 db.query("SELECT t.title, u.name FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?", [t1]);
-// [ { "t.title": "Write docs", "u.name": "Morgan" } ]
+// [ { "t.title": "Write docs", "u.name": "M00001" } ]
 
 db.execute("UPDATE tasks SET done_at = NULL WHERE id = ?", [t1]);    // undefined; removes the field
 db.get(`tasks:${t1}`);
-// { id: 1, due: "2026-11-10", owner: "morgan", status: "done", title: "Write docs" }
+// { id: 1, due: "2026-11-10", owner: "m00001", status: "done", title: "Write docs" }
 db.delete(`tasks:${t2}`);                                             // undefined
 db.query("SELECT COUNT(*) AS n FROM tasks");
 // [ { n: 1 } ]
@@ -49,33 +49,33 @@ with a join. Both are shown.
 
 ```js
 const db = new Database(":memory:");
-db.put("users:morgan", { name: "Morgan" });                           // undefined
-db.put("users:ana", { name: "Ana" });                                 // undefined
-const acme = db.insert("companies", { name: "Acme" });               // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
-const docs = db.insert("projects", { name: "Docs", company: acme }); // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"; `company` holds Acme's id
+db.put("users:m00001", { name: "M00001" });                           // undefined
+db.put("users:a02", { name: "A02" });                                 // undefined
+const org1 = db.insert("companies", { name: "Org1" });               // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
+const docs = db.insert("projects", { name: "Docs", company: org1 }); // "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a11"; `company` holds Org1's id
 
 // Edges connect addresses, so the generated ids are prefixed with their collection.
-db.execute("LINK users:morgan ->works_at-> ?", [`companies:${acme}`]);   // undefined
-db.execute("LINK users:ana ->works_at-> ?", [`companies:${acme}`]);      // undefined
-db.execute("LINK users:morgan ->friend-> users:ana");                    // undefined
-db.execute("LINK ? ->member-> users:ana", [`projects:${docs}`]);         // undefined
+db.execute("LINK users:m00001 ->works_at-> ?", [`companies:${org1}`]);   // undefined
+db.execute("LINK users:a02 ->works_at-> ?", [`companies:${org1}`]);      // undefined
+db.execute("LINK users:m00001 ->friend-> users:a02");                    // undefined
+db.execute("LINK ? ->member-> users:a02", [`projects:${docs}`]);         // undefined
 
-// Who works at Acme: a reverse traversal from the generated address.
-db.query("SELECT name FROM ?<-works_at ORDER BY name", [`companies:${acme}`]);
-// [ { name: "Ana" }, { name: "Morgan" } ]
+// Who works at Org1: a reverse traversal from the generated address.
+db.query("SELECT name FROM ?<-works_at ORDER BY name", [`companies:${org1}`]);
+// [ { name: "A02" }, { name: "M00001" } ]
 
-db.query("SELECT name FROM users:morgan->friend->works_at");            // two hops
-// [ { name: "Acme" } ]
+db.query("SELECT name FROM users:m00001->friend->works_at");            // two hops
+// [ { name: "Org1" } ]
 
-db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'");
+db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'");
 // [ { "p.name": "Docs" } ]
 
-db.query("SELECT COUNT(*) AS n FROM users:morgan->*");                   // any edge type
+db.query("SELECT COUNT(*) AS n FROM users:m00001->*");                   // any edge type
 // [ { n: 2 } ]
 
-db.delete("users:ana");                                                // removes her edges too
-db.query(`SELECT name FROM 'companies:${acme}'<-works_at`);
-// [ { name: "Morgan" } ]
+db.delete("users:a02");                                                // removes her edges too
+db.query(`SELECT name FROM 'companies:${org1}'<-works_at`);
+// [ { name: "M00001" } ]
 ```
 
 ## 3. Search: full text, similarity, vectors
@@ -95,10 +95,10 @@ db.query(`SELECT title FROM notes WHERE match(body, '"local database"') AND any(
 // [ { title: "Backups" } ]
 
 db.execute("CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;");
-db.put("people:1", { name: "Jon Smith" });
-db.put("people:2", { name: "Joan Smyth" });
-db.query("SELECT name, similar(name, 'jon smith') AS s FROM people WHERE similar(name, 'jon smith') > 0.3 ORDER BY s DESC");
-// [ { name: "Jon Smith", s: 1 }, { name: "Joan Smyth", s: 0.35294117647058826 } ]
+db.put("people:1", { name: "J01 S2345" });
+db.put("people:2", { name: "J0A1 S2Y45" });
+db.query("SELECT name, similar(name, 'j01 s2345') AS s FROM people WHERE similar(name, 'j01 s2345') > 0.3 ORDER BY s DESC");
+// [ { name: "J01 S2345", s: 1 }, { name: "J0A1 S2Y45", s: 0.35294117647058826 } ]
 
 db.execute("CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;");
 db.put("docs:a", { title: "a", embedding: [1, 0, 0] });
@@ -130,9 +130,9 @@ db.execute(`
 `);                                                                 // undefined
 // References store bare ids: `org` is an orgs id, `owner` a members id. The policies read
 // the principal's own org through @principal.org and its id through @principal.id.
-db.put("orgs:acme", { name: "Acme" });                          // undefined
-db.put("members:morgan", { name: "Morgan", org: "acme" });          // undefined
-db.put("members:zed", { name: "Zed", org: "other" });           // undefined
+db.put("orgs:org1", { name: "Org1" });                          // undefined
+db.put("members:m00001", { name: "M00001", org: "org1" });          // undefined
+db.put("members:z01", { name: "Z01", org: "other" });           // undefined
 
 // Per request: act as a member. The principal is an address, collection:id.
 function asMember(member, fn) {
@@ -141,26 +141,26 @@ function asMember(member, fn) {
   try { return fn(); } finally { db.setLabel(null); db.setPrincipal(null); }
 }
 
-const id = asMember("morgan", () => db.insert("docs", { org: "acme", owner: "morgan", title: "Plan" }));
+const id = asMember("m00001", () => db.insert("docs", { org: "org1", owner: "m00001", title: "Plan" }));
 // id === "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
-asMember("morgan", () => db.query("SELECT name FROM members"));
-// [ { name: "Morgan" } ]            Zed is in another org; the policy hides him
+asMember("m00001", () => db.query("SELECT name FROM members"));
+// [ { name: "M00001" } ]            Z01 is in another org; the policy hides him
 
-asMember("morgan", () => db.get(`docs:${id}`));
-// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", org: "acme", owner: "morgan", title: "Plan" }
+asMember("m00001", () => db.get(`docs:${id}`));
+// { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", org: "org1", owner: "m00001", title: "Plan" }
 
-asMember("zed", () => db.query("SELECT title FROM docs"));
-// []                              nothing from Acme is visible to Zed
+asMember("z01", () => db.query("SELECT title FROM docs"));
+// []                              nothing from Org1 is visible to Z01
 
 try {
-  asMember("zed", () => db.insert("docs", { org: "acme", owner: "zed", title: "Spoof" }));
+  asMember("z01", () => db.insert("docs", { org: "org1", owner: "z01", title: "Spoof" }));
 } catch (e) {
   e.code;   // "DB_ERR_DENIED"
 }
 
 try {
-  asMember("morgan", () => db.execute("UPDATE docs SET org = 'other' WHERE id = ?", [id]));
+  asMember("m00001", () => db.execute("UPDATE docs SET org = 'other' WHERE id = ?", [id]));
 } catch (e) {
   e.message;   // "DB_ERR_DENIED: label 'app' may not update field org of docs"
 }
@@ -217,12 +217,12 @@ db.execute(`
     editors REF authors[] ON DELETE REMOVE
   );
 `);
-const ada = db.insert("authors", { name: "Ada", team: "core" });   // 1
-const bo = db.insert("authors", { name: "Bo", team: "docs" });     // 2
-const cy = db.insert("authors", { name: "Cy", team: "core" });     // 3
-db.insert("posts", { title: "Pages", words: 900, author: ada, editors: [bo, cy] });   // 1
-db.insert("posts", { title: "Guides", words: 400, author: bo, editors: [ada] });      // 2
-db.insert("posts", { title: "Trees", words: 1500, author: ada });                     // 3
+const a01 = db.insert("authors", { name: "A01", team: "core" });   // 1
+const b2 = db.insert("authors", { name: "B2", team: "docs" });     // 2
+const c1 = db.insert("authors", { name: "C1", team: "core" });     // 3
+db.insert("posts", { title: "Pages", words: 900, author: a01, editors: [b2, c1] });   // 1
+db.insert("posts", { title: "Guides", words: 400, author: b2, editors: [a01] });      // 2
+db.insert("posts", { title: "Trees", words: 1500, author: a01 });                     // 3
 
 // A write that names a record that does not exist is refused.
 try {
@@ -233,13 +233,13 @@ try {
 }
 
 // Conditions and joins on a reference need no index.
-db.query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", [ada]);
+db.query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", [a01]);
 // [ { id: 1, title: "Pages" }, { id: 3, title: "Trees" } ]
 
 db.query("SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", ["docs"]);
-// [ { "p.title": "Guides", "a.name": "Bo" } ]
+// [ { "p.title": "Guides", "a.name": "B2" } ]
 
-db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", [cy]);     // posts that name Cy as an editor
+db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", [c1]);     // posts that name C1 as an editor
 // [ { title: "Pages" } ]
 
 // Subqueries: a set, a test for "has none", and a value per row.
@@ -247,20 +247,20 @@ db.query("SELECT title FROM posts WHERE author IN (SELECT id FROM authors WHERE 
 // [ { title: "Pages" }, { title: "Trees" } ]
 
 db.query("SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)");
-// [ { name: "Cy" } ]
+// [ { name: "C1" } ]
 
 db.query("SELECT a.name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name");
-// [ { "a.name": "Ada", posts: 2 }, { "a.name": "Bo", posts: 1 }, { "a.name": "Cy", posts: 0 } ]
+// [ { "a.name": "A01", posts: 2 }, { "a.name": "B2", posts: 1 }, { "a.name": "C1", posts: 0 } ]
 
 // A query as a source: totals per author, joined to the authors, largest first.
 db.query(`
   WITH totals AS (SELECT author, SUM(words) AS words, COUNT(*) AS n FROM posts GROUP BY author)
   SELECT a.name, t.n, t.words FROM authors a JOIN totals t ON t.author = a.id
   ORDER BY t.words DESC`);
-// [ { "a.name": "Ada", "t.n": 2, "t.words": 2400 }, { "a.name": "Bo", "t.n": 1, "t.words": 400 } ]
+// [ { "a.name": "A01", "t.n": 2, "t.words": 2400 }, { "a.name": "B2", "t.n": 1, "t.words": 400 } ]
 
-// ON DELETE: Bo's post goes with Bo, and Bo leaves every editors array.
-db.delete(`authors:${bo}`);                                           // undefined
+// ON DELETE: B2's post goes with B2, and B2 leaves every editors array.
+db.delete(`authors:${b2}`);                                           // undefined
 db.query("SELECT id, title, editors FROM posts ORDER BY id");
 // [ { id: 1, title: "Pages", editors: [ 3 ] }, { id: 3, title: "Trees", editors: null } ]
 ```

@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Search a catalogue without materializing every row](best-practices.md)
+
 `edbe.hpp` is one header over the [C API](../../c-api.md): `edbe::Database`, `Transaction`,
 `Statement`, `Reader` and `Row` (C++17, no other dependency). It comes with the engine in the
 archive for your platform, `edbe-0.1.9-<platform>.tar.gz`, where `<platform>` is
@@ -47,36 +49,36 @@ int main() {
     edbe::Database db("app.edbe");
 
     // Explicit ids: the address collection:id, created or replaced.
-    db.put("users:morgan", R"({"name":"Morgan","city":"Miami","age":31})");   // (void)
+    db.put("users:m00001", R"({"name":"M00001","city":"M-001","age":31})");   // (void)
 
     // Generated ids: an ID INTEGER collection counts up, any other gets a UUIDv7. A statement
     // returns the new id as a row, insert() as text.
     db.execute("CREATE COLLECTION projects ID INTEGER;");                           // (void)
-    db.query("INSERT INTO projects (name, owner) VALUES ('Docs', 'morgan')");      // [ {"id":1} ]
-    db.insert("projects", R"({"name":"Site","owner":"morgan"})");                 // "2"
+    db.query("INSERT INTO projects (name, owner) VALUES ('Docs', 'm00001')");      // [ {"id":1} ]
+    db.insert("projects", R"({"name":"Site","owner":"m00001"})");                 // "2"
 
     // A statement with parameters is prepared once and run with its values, ? in order.
     edbe::Statement by_city = db.prepare("SELECT name, age FROM users WHERE city = ?");
-    by_city.all("Miami");                                    // [ {"name":"Morgan","age":31} ]
-    by_city.all<std::tuple<std::string, int>>("Miami");      // [ ("Morgan", 31) ]
-    by_city.all("Oslo");                                     // [ ]
+    by_city.all("M-001");                                    // [ {"name":"M00001","age":31} ]
+    by_city.all<std::tuple<std::string, int>>("M-001");      // [ ("M00001", 31) ]
+    by_city.all("O-01");                                     // [ ]
 
     // get takes the address and returns the record with its id; std::nullopt when absent.
-    db.get("projects:1");     // {"id":1,"name":"Docs","owner":"morgan"}
+    db.get("projects:1");     // {"id":1,"name":"Docs","owner":"m00001"}
     db.get("projects:9");     // std::nullopt
 
     // Lookups on id take the bare id, so a field that holds one joins directly.
-    db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = 'morgan' ORDER BY p.id");
+    db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = 'm00001' ORDER BY p.id");
     // [ {"p.name":"Docs"}, {"p.name":"Site"} ]
 
     // Several writes, one commit. A transaction destroyed without commit() is rolled back,
     // so an exception leaves nothing behind.
     edbe::Transaction tx = db.begin();
-    tx.query("UPDATE users SET age = age + 1 WHERE id = 'morgan'");     // [ {"affected":1} ]
-    tx.insert("events", R"({"kind":"birthday","user":"morgan"})");     // "01a1d6d0-2324-7000-8951-cba4f8261913"
+    tx.query("UPDATE users SET age = age + 1 WHERE id = 'm00001'");     // [ {"affected":1} ]
+    tx.insert("events", R"({"kind":"birthday","user":"m00001"})");     // "01a1d6d0-2324-7000-8951-cba4f8261913"
     tx.commit();                                                        // (void)
 
-    db.get("users:morgan");   // {"id":"morgan","age":32,"city":"Miami","name":"Morgan"}
+    db.get("users:m00001");   // {"id":"m00001","age":32,"city":"M-001","name":"M00001"}
 }   // db is destroyed here, which closes it
 ```
 

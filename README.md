@@ -7,21 +7,21 @@ one small library, with short syntax for each. Your application opens a file. Th
 server to run.
 
 ```sql
-PUT users:ada {"name":"Ada","address":{"city":"Oslo"}};
-SELECT name FROM users WHERE address.city = 'Oslo';
-SELECT name FROM users:ada->follows DEPTH 3;
+PUT users:a01 {"name":"A01","address":{"city":"O-01"}};
+SELECT name FROM users WHERE address.city = 'O-01';
+SELECT name FROM users:a01->follows DEPTH 3;
 SELECT title FROM articles WHERE match(body, 'deploy') ORDER BY rank() DESC;
 GRANT SELECT ON notes TO app WHERE owner = @principal.id;
 ```
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [AI assistants](docs/llms.md)
+[Getting started](docs/getting-started.md) · [SQL cookbook](docs/query-cookbook.md) · [Field types and indexes](docs/field-types.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [SDK best practices](docs/README.md#language-sdks) · [AI assistants](docs/llms.md)
 
 **SDKs** · [Node.js and Bun](docs/sdk/node/README.md) · [Python](docs/sdk/python/README.md) · [C# / .NET](docs/sdk/dotnet/README.md) · [Go](docs/sdk/go/README.md) · [Elixir](docs/sdk/elixir/README.md) · [Rust](docs/sdk/rust/README.md) · [Odin](docs/sdk/odin/README.md) · [C](docs/c-api.md) · [C++](docs/sdk/cpp/README.md)
 
 The SDKs and documentation follow the engine release stage. Versions `0.1.x` are Alpha,
-`0.2.0` through the rest of `0.x` are Beta, and `1.0.0` onward is Production.
+`0.2.x` and later `0.x` releases are Beta, and `1.x` onward is Production.
 
 ## Why edbe
 
@@ -65,8 +65,8 @@ npm install edbe-node-0.1.9-<platform>.tar.gz
 ```js
 const { Database } = require("edbe");
 const db = new Database("app.edbe");
-db.put("users:ada", { name: "Ada", city: "Oslo" });
-db.query("SELECT name FROM users WHERE city = ?", ["Oslo"]);   // [ { name: "Ada" } ]
+db.put("users:a01", { name: "A01", city: "O-01" });
+db.query("SELECT name FROM users WHERE city = ?", ["O-01"]);   // [ { name: "A01" } ]
 ```
 
 ### Python
@@ -78,8 +78,8 @@ pip install edbe-python-0.1.9-<platform>.tar.gz
 ```python
 from edbe import Database
 db = Database("app.edbe")
-db.put("users:ada", {"name": "Ada", "city": "Oslo"})
-list(db.query("SELECT name FROM users WHERE city = ?", "Oslo"))  # [{'name': 'Ada'}]
+db.put("users:a01", {"name": "A01", "city": "O-01"})
+list(db.query("SELECT name FROM users WHERE city = ?", "O-01"))  # [{'name': 'A01'}]
 ```
 
 ### .NET
@@ -92,8 +92,8 @@ dotnet add package Edbe --source edbe-dotnet-0.1.9-<platform>
 ```csharp
 using Edbe;
 using var db = new Database("app.edbe");
-db.Put("users:ada", new { name = "Ada", city = "Oslo" });
-db.Query("SELECT name FROM users WHERE city = ?", "Oslo");      // [ { "name": "Ada" } ]
+db.Put("users:a01", new { name = "A01", city = "O-01" });
+db.Query("SELECT name FROM users WHERE city = ?", "O-01");      // [ { "name": "A01" } ]
 ```
 
 ### C / C++
@@ -109,9 +109,9 @@ c++ -std=c++17 app.cpp -Iedbe-0.1.9-<platform> edbe-0.1.9-<platform>/libedbe.a -
 
 int main() {
     edbe::Database db("app.edbe");
-    db.put("users:ada", R"({"name":"Ada","city":"Oslo"})");
-    auto rows = db.query("SELECT name FROM users WHERE city = 'Oslo'");   // [ { "name": "Ada" } ]
-    std::cout << rows[0].get<std::string>("name") << "\n";                // Ada
+    db.put("users:a01", R"({"name":"A01","city":"O-01"})");
+    auto rows = db.query("SELECT name FROM users WHERE city = 'O-01'");   // [ { "name": "A01" } ]
+    std::cout << rows[0].get<std::string>("name") << "\n";                // A01
 }
 ```
 
@@ -125,8 +125,8 @@ go get github.com/naviko/edbe-releases/go@v0.1.9
 import edbe "github.com/naviko/edbe-releases/go"
 
 db, err := edbe.Open("app.edbe")
-db.Put("users:ada", map[string]any{"name": "Ada", "city": "Oslo"})
-db.Query("SELECT name FROM users WHERE city = ?", "Oslo")   // [map[name:Ada]]
+db.Put("users:a01", map[string]any{"name": "A01", "city": "O-01"})
+db.Query("SELECT name FROM users WHERE city = ?", "O-01")   // [map[name:A01]]
 ```
 
 With cgo the engine's static library is linked into the program; with `CGO_ENABLED=0` the
@@ -143,8 +143,8 @@ edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.9" }
 use edbe::Database;
 
 let db = Database::open("app.edbe")?;
-db.put("users:ada", r#"{"name":"Ada","city":"Oslo"}"#)?;
-db.query("SELECT name FROM users WHERE city = ?", &["Oslo".into()])?;   // [{"name":"Ada"}]
+db.put("users:a01", r#"{"name":"A01","city":"O-01"}"#)?;
+db.query("SELECT name FROM users WHERE city = ?", &["O-01".into()])?;   // [{"name":"A01"}]
 ```
 
 ### Odin
@@ -157,8 +157,8 @@ tar xzf edbe-odin-0.1.9-<platform>.tar.gz    # the package folder edbe/: put it 
 import edbe "edbe"
 
 db, _ := edbe.open("app.edbe")
-edbe.put(db, "users:ada", `{"name":"Ada","city":"Oslo"}`)
-edbe.query(db, "SELECT name FROM users WHERE city = ?", "Oslo")   // [{"name":"Ada"}]
+edbe.put(db, "users:a01", `{"name":"A01","city":"O-01"}`)
+edbe.query(db, "SELECT name FROM users WHERE city = ?", "O-01")   // [{"name":"A01"}]
 ```
 
 ### Elixir / Erlang
@@ -170,8 +170,8 @@ tar xzf edbe-elixir-0.1.9-<platform>.tar.gz -C vendor    # a Mix project with th
 ```elixir
 # mix.exs: {:edbe, path: "vendor/edbe-elixir-0.1.9-<platform>"}
 {:ok, db} = Edbe.open("app.edbe")
-:ok = Edbe.put(db, "users", "ada", %{"name" => "Ada", "city" => "Oslo"})
-Edbe.query(db, "SELECT name FROM users WHERE city = ?", ["Oslo"])   # {:ok, [%{"name" => "Ada"}]}
+:ok = Edbe.put(db, "users", "a01", %{"name" => "A01", "city" => "O-01"})
+Edbe.query(db, "SELECT name FROM users WHERE city = ?", ["O-01"])   # {:ok, [%{"name" => "A01"}]}
 ```
 
 Erlang/OTP 22 or later. Every call runs on a dirty scheduler.

@@ -98,7 +98,7 @@ Refused with `:busy` while a transaction of the handle is open.
 Stores the record, replacing the one there. The collection is made by its first record.
 
 ```elixir
-Edbe.put(db, "people", 123, %{"name" => "Ada", "gold" => 10, "stats" => %{"hp" => 7}})   # :ok
+Edbe.put(db, "people", 123, %{"name" => "A01", "gold" => 10, "stats" => %{"hp" => 7}})   # :ok
 Edbe.put(db, "saves", "slot1", {:binary, <<1, 2, 3>>})                                  # :ok
 Edbe.put(db, "people", 9, %{"born" => ~D[2026-01-01]})
 # {:error, %Edbe.Error{code: :invalid_arg, message: "the document holds a term edbe does not store", position: nil}}
@@ -107,7 +107,7 @@ Edbe.put(db, "people", 9, %{"born" => ~D[2026-01-01]})
 ### Edbe.get(conn, collection, id)
 
 ```elixir
-Edbe.get(db, "people", 123)      # {:ok, %{"gold" => 10, "name" => "Ada", "stats" => %{"hp" => 7}}}
+Edbe.get(db, "people", 123)      # {:ok, %{"gold" => 10, "name" => "A01", "stats" => %{"hp" => 7}}}
 Edbe.get(db, "saves", "slot1")   # {:ok, {:binary, <<1, 2, 3>>}}
 Edbe.get(db, "people", 999)
 # {:error, %Edbe.Error{code: :not_found, message: "no record people:999", position: nil}}
@@ -119,7 +119,7 @@ Stores a new record under an id the engine makes and returns the id: a UUID, or 
 number in a collection declared `ID INTEGER`.
 
 ```elixir
-Edbe.insert(db, "people", %{"name" => "Bo", "gold" => 3})   # {:ok, "01a298ca-bf89-7000-b9ed-2b06ad11b01f"}
+Edbe.insert(db, "people", %{"name" => "B2", "gold" => 3})   # {:ok, "01a298ca-bf89-7000-b9ed-2b06ad11b01f"}
 Edbe.script(db, "CREATE COLLECTION invoices ID INTEGER; CREATE INDEX people_gold ON people (gold);")   # :ok
 Edbe.insert(db, "invoices", %{"total" => 10})               # {:ok, 1}
 ```
@@ -131,7 +131,7 @@ list; a field is a name or a path.
 
 ```elixir
 Edbe.update(db, "people", 123, %{"gold" => 15, "stats.hp" => 9})   # :ok
-Edbe.get(db, "people", 123)      # {:ok, %{"gold" => 15, "name" => "Ada", "stats" => %{"hp" => 9}}}
+Edbe.get(db, "people", 123)      # {:ok, %{"gold" => 15, "name" => "A01", "stats" => %{"hp" => 9}}}
 Edbe.update(db, "people", 999, gold: 1)
 # {:error, %Edbe.Error{code: :not_found, message: "no record people:999", position: nil}}
 ```
@@ -139,7 +139,7 @@ Edbe.update(db, "people", 999, gold: 1)
 ### Edbe.delete(conn, collection, id)
 
 ```elixir
-Edbe.put(db, "people", 3, %{"name" => "Flo"})   # :ok
+Edbe.put(db, "people", 3, %{"name" => "F01"})   # :ok
 Edbe.delete(db, "people", 3)                    # :ok
 Edbe.delete(db, "people", 3)
 # {:error, %Edbe.Error{code: :not_found, message: "no record people:3", position: nil}}
@@ -151,7 +151,7 @@ Stores several records in one call and one transaction: all of them or none. `re
 list of `{id, document}` or a map.
 
 ```elixir
-Edbe.put_many(db, "people", [{1, %{"name" => "Di"}}, {2, %{"name" => "Ed"}}])   # :ok
+Edbe.put_many(db, "people", [{1, %{"name" => "D2"}}, {2, %{"name" => "E1"}}])   # :ok
 ```
 
 ### Edbe.get_many(conn, collection, ids)
@@ -160,7 +160,7 @@ Reads several records in one call, on one snapshot: a document per id in the ord
 `nil` for a record that is not there.
 
 ```elixir
-Edbe.get_many(db, "people", [1, 999, 2])   # {:ok, [%{"name" => "Di"}, nil, %{"name" => "Ed"}]}
+Edbe.get_many(db, "people", [1, 999, 2])   # {:ok, [%{"name" => "D2"}, nil, %{"name" => "E1"}]}
 ```
 
 ## Statements
@@ -187,7 +187,7 @@ Runs one statement and returns its rows, each a map from column name to value.
 
 ```elixir
 Edbe.query(db, "SELECT name, gold FROM people WHERE gold >= ? ORDER BY name", [10])
-# {:ok, [%{"gold" => 15, "name" => "Ada"}]}
+# {:ok, [%{"gold" => 15, "name" => "A01"}]}
 Edbe.query(db, "UPDATE people SET gold = gold - ? WHERE id = ? AND gold >= ?", [5, "123", 5])
 # {:ok, [%{"affected" => 1}]}
 Edbe.query(db, "SELECT name FROM people WHERE")
@@ -209,7 +209,7 @@ Bind a map of atom or string keys to named parameters. Omit the `:` in each key.
 
 ```elixir
 Edbe.query_named(db, "SELECT name FROM people WHERE gold >= :min", %{min: 10})
-# {:ok, [%{"name" => "Ada"}]}
+# {:ok, [%{"name" => "A01"}]}
 ```
 
 ### Edbe.execute(conn, sql, params \\ [])
@@ -221,7 +221,7 @@ Runs one statement for what it changes and returns the number of records it wrot
 ```elixir
 Edbe.execute(db, "UPDATE people SET gold = gold - ? WHERE id = ? AND gold >= ?", [5, "123", 5])       # {:ok, 1}
 Edbe.execute(db, "UPDATE people SET gold = gold - ? WHERE id = ? AND gold >= ?", [500, "123", 500])   # {:ok, 0}
-Edbe.execute(db, "PUT people:7 ?", [%{"name" => "Cy", "gold" => 1}])                                  # {:ok, 1}
+Edbe.execute(db, "PUT people:7 ?", [%{"name" => "C1", "gold" => 1}])                                  # {:ok, 1}
 Edbe.execute(db, "CREATE COLLECTION strict (name TEXT NOT NULL)")                                     # {:ok, 0}
 Edbe.execute(db, "DELETE FROM people WHERE gold < ?", [2])                                            # {:ok, 1}
 ```
@@ -240,7 +240,7 @@ keep none of them.
 rows = for i <- 0..999, do: [i, if(rem(i, 3) == 0, do: "click", else: "view")]
 Edbe.execute_many(db, "INSERT INTO events (n, kind) VALUES (?, ?)", rows)
 # {:ok, 1000}
-Edbe.execute_many(db, "INSERT INTO strict (name) VALUES (?)", [["Ada"], [nil], ["Cy"]])
+Edbe.execute_many(db, "INSERT INTO strict (name) VALUES (?)", [["A01"], [nil], ["C1"]])
 # {:error, %Edbe.Error{code: :constraint, message: "constraint: strict.name must not be null", position: 0}}
 Edbe.query(db, "SELECT count(*) AS n FROM strict")
 # {:ok, [%{"n" => 0}]}
@@ -265,8 +265,8 @@ Runs any number of statements separated by `;`, without parameters, as one trans
 ```elixir
 Edbe.script(db, """
 CREATE COLLECTION notes;
-PUT notes:1 {"owner":"users:ada","text":"a"};
-PUT notes:2 {"owner":"users:bo","text":"b"};
+PUT notes:1 {"owner":"users:a01","text":"a"};
+PUT notes:2 {"owner":"users:b2","text":"b"};
 GRANT SELECT ON notes TO app WHERE owner = @principal;
 """)
 # :ok
@@ -286,12 +286,12 @@ result, in order.
 
 ```elixir
 Edbe.batch(db, [
-  {:put, "people", 3, %{"name" => "Flo"}},
+  {:put, "people", 3, %{"name" => "F01"}},
   {:get, "people", 3},
   {:delete, "people", 4},
   {:query, "SELECT count(*) AS n FROM people", []}
 ])
-# {:ok, [:ok, %{"name" => "Flo"}, false, [%{"n" => 5}]]}
+# {:ok, [:ok, %{"name" => "F01"}, false, [%{"n" => 5}]]}
 
 Edbe.batch(db, [{:put, "people", 5, %{}}, {:query, "NOT A STATEMENT"}])
 # {:error, %Edbe.Error{code: :syntax, message: "operation 1: unknown statement", position: 0}}
@@ -341,8 +341,8 @@ end, mode: :read)
 # {:ok, {5, 13}}   both numbers from one moment
 
 Edbe.transaction(db, fn tx -> Edbe.query(tx, "SELECT text FROM notes") end,
-  mode: :read, label: "app", principal: "users:ada")
-# {:ok, {:ok, [%{"text" => "a"}]}}   the rows the policy lets users:ada see
+  mode: :read, label: "app", principal: "users:a01")
+# {:ok, {:ok, [%{"text" => "a"}]}}   the rows the policy lets users:a01 see
 ```
 
 One write transaction runs at a time on a handle; the others wait in line. A write through

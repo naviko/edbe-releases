@@ -51,7 +51,7 @@ A read transaction still open elsewhere can hold commits back from a checkpoint 
 a schedule, or in a health endpoint.
 
 ```sh
-edbe app.edbe 'PUT users:1 {"name":"Morgan"};' 'PUT users:2 {"name":"Ana"};'
+edbe app.edbe 'PUT users:1 {"name":"M00001"};' 'PUT users:2 {"name":"A02"};'
 # {"id":"1"}
 # {"id":"2"}
 edbe app.edbe --check
@@ -100,14 +100,14 @@ Three things an operator does:
   `ANALYZE SELECT ...` runs the statement and adds the rows and time of each step.
 
 ```sql
-PUT users:1 {"name":"Morgan","city":"Miami","age":31};      -- {"id":"1"}
-PUT users:2 {"name":"Ana","city":"Tampa","age":27};         -- {"id":"2"}
+PUT users:1 {"name":"M00001","city":"M-001","age":31};      -- {"id":"1"}
+PUT users:2 {"name":"A02","city":"T-001","age":27};         -- {"id":"2"}
 CREATE INDEX users_city ON users(city);                     -- (no rows)
 ANALYZE;                                                    -- (no rows)
 
-EXPLAIN SELECT name FROM users WHERE city = 'Miami';
+EXPLAIN SELECT name FROM users WHERE city = 'M-001';
 -- {"depth":0,"operator":"Project","detail":"name","est_rows":1}
--- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'Miami')","est_rows":1}
+-- {"depth":1,"operator":"IndexScan","detail":"users_city (city = 'M-001')","est_rows":1}
 ```
 
 The [query language reference](query-language.md#diagnostics) describes the columns.
@@ -127,13 +127,13 @@ after the snapshot's position:
 
 ```python
 primary = Database("app.edbe", journal=1, exclusive=1)
-primary.put("users:1", {"name": "Morgan"})        # None
+primary.put("users:1", {"name": "M00001"})        # None
 txid = primary.snapshot_copy("replica.edbe")      # 1
-primary.put("users:2", {"name": "Ana"})           # None
+primary.put("users:2", {"name": "A02"})           # None
 
 tx = primary.begin("write")
 tx.set_payload(b"users:3")                        # None: your own data, kept with the commit
-tx.execute('PUT users:3 {"name":"Cy"};')          # None
+tx.execute('PUT users:3 {"name":"C1"};')          # None
 tx.commit()                                       # None
 
 primary.journal_info()
@@ -150,7 +150,7 @@ for entry in Database.split_journal(primary.journal_read(after_txid=txid)):
     # [{'kind': 'insert', 'collection': 'users', 'id': '3'}]
 
 list(replica.query("SELECT id, name FROM users ORDER BY id"))
-# [{'id': '1', 'name': 'Morgan'}, {'id': '2', 'name': 'Ana'}, {'id': '3', 'name': 'Cy'}]
+# [{'id': '1', 'name': 'M00001'}, {'id': '2', 'name': 'A02'}, {'id': '3', 'name': 'C1'}]
 replica.put("users:9", {})
 # raises EdbeError: DB_ERR_READONLY: a replica is written only by applying its primary's journal
 ```

@@ -41,14 +41,14 @@ tasks :: proc() {
 	  CREATE INDEX idx_task_status ON tasks(status, due);
 	`)                                                                                  // .OK
 
-	edbe.put(db, "users:morgan", `{"name":"Morgan","email":"morgan@example.com"}`)     // .OK
+	edbe.put(db, "users:m00001", `{"name":"M00001","email":"m00001@example.invalid"}`)     // .OK
 
 	// The owner field refers to a user, so it stores the bare id. An INSERT returns the new
 	// record's id as a row: read as one value, or as JSON text.
 	edbe.query_as(db, int, "INSERT INTO tasks (doc) VALUES (?)",
-		edbe.JSON(`{"title":"Write docs","status":"open","due":"2026-11-10","owner":"morgan"}`))   // [1], .OK
+		edbe.JSON(`{"title":"Write docs","status":"open","due":"2026-11-10","owner":"m00001"}`))   // [1], .OK
 	edbe.query(db, "INSERT INTO tasks (doc) VALUES (?)",
-		edbe.JSON(`{"title":"Ship","status":"open","due":"2026-11-12","owner":"morgan"}`))         // `[{"id":2}]`, .OK
+		edbe.JSON(`{"title":"Ship","status":"open","due":"2026-11-12","owner":"m00001"}`))         // `[{"id":2}]`, .OK
 
 	// Rows as a struct, filled by column name (the owner column has no field and is skipped),
 	pending, _ := edbe.query_as(db, Task, "SELECT * FROM tasks WHERE status = ? ORDER BY due", "open")
@@ -62,14 +62,14 @@ tasks :: proc() {
 	edbe.query_as(db, Task, "SELECT * FROM tasks WHERE id = ?", 1, allocator = context.temp_allocator)
 	// [Task{id = 1, title = "Write docs", status = "done", due = "2026-11-10", done_at = "2026-11-09"}], .OK
 	edbe.get(db, "tasks:1")
-	// `{"id":1,"done_at":"2026-11-09","due":"2026-11-10","owner":"morgan","status":"done","title":"Write docs"}`, .OK
+	// `{"id":1,"done_at":"2026-11-09","due":"2026-11-10","owner":"m00001","status":"done","title":"Write docs"}`, .OK
 
 	edbe.query(db, "SELECT t.title, u.name FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?", 1)
-	// `[{"t.title":"Write docs","u.name":"Morgan"}]`, .OK
+	// `[{"t.title":"Write docs","u.name":"M00001"}]`, .OK
 
 	edbe.query(db, "UPDATE tasks SET done_at = NULL WHERE id = ?", 1)   // `[{"affected":1}]`, .OK  (removes the field)
 	edbe.get(db, "tasks:1")
-	// `{"id":1,"due":"2026-11-10","owner":"morgan","status":"done","title":"Write docs"}`, .OK
+	// `{"id":1,"due":"2026-11-10","owner":"m00001","status":"done","title":"Write docs"}`, .OK
 	edbe.delete(db, "tasks:2")                                          // .OK
 	edbe.query_as(db, int, "SELECT COUNT(*) FROM tasks", allocator = context.temp_allocator)   // [1], .OK
 }
@@ -85,37 +85,37 @@ relations :: proc() {
 	db, _ := edbe.open(":memory:")
 	defer edbe.close(db)
 
-	edbe.put(db, "users:morgan", `{"name":"Morgan"}`)   // .OK
-	edbe.put(db, "users:ana", `{"name":"Ana"}`)         // .OK
-	acme := new_id(db, "INSERT INTO companies (doc) VALUES (?)", `{"name":"Acme"}`)
+	edbe.put(db, "users:m00001", `{"name":"M00001"}`)   // .OK
+	edbe.put(db, "users:a02", `{"name":"A02"}`)         // .OK
+	org1 := new_id(db, "INSERT INTO companies (doc) VALUES (?)", `{"name":"Org1"}`)
 	// "01a1d6d5-70ca-7000-bac1-8e2018f0d4c3"
-	docs := new_id(db, "INSERT INTO projects (doc) VALUES (?)", fmt.tprintf(`{{"name":"Docs","company":%q}}`, acme))
+	docs := new_id(db, "INSERT INTO projects (doc) VALUES (?)", fmt.tprintf(`{{"name":"Docs","company":%q}}`, org1))
 	// "01a1d6d5-70ca-7001-bae3-f8936277a3a3"
 
 	// INSERT returned bare ids; edges connect addresses, so prefix the collection.
-	acme_key := fmt.tprintf("companies:%s", acme)
+	acme_key := fmt.tprintf("companies:%s", org1)
 	docs_key := fmt.tprintf("projects:%s", docs)
-	edbe.query(db, "LINK users:morgan ->works_at-> ?", acme_key)   // `[]`, .OK
-	edbe.query(db, "LINK users:ana ->works_at-> ?", acme_key)      // `[]`, .OK
-	edbe.query(db, "LINK users:morgan ->friend-> users:ana")       // `[]`, .OK
-	edbe.query(db, "LINK ? ->member-> users:ana", docs_key)        // `[]`, .OK
+	edbe.query(db, "LINK users:m00001 ->works_at-> ?", acme_key)   // `[]`, .OK
+	edbe.query(db, "LINK users:a02 ->works_at-> ?", acme_key)      // `[]`, .OK
+	edbe.query(db, "LINK users:m00001 ->friend-> users:a02")       // `[]`, .OK
+	edbe.query(db, "LINK ? ->member-> users:a02", docs_key)        // `[]`, .OK
 
-	// who works at Acme: a reverse traversal from an address built at run time
+	// who works at Org1: a reverse traversal from an address built at run time
 	edbe.query(db, "SELECT name FROM ?<-works_at ORDER BY name", acme_key)
-	// `[{"name":"Ana"},{"name":"Morgan"}]`, .OK
+	// `[{"name":"A02"},{"name":"M00001"}]`, .OK
 	edbe.query_as(db, string, "SELECT name FROM ?<-works_at ORDER BY name", acme_key, allocator = context.temp_allocator)
-	// ["Ana", "Morgan"], .OK: one value a row
+	// ["A02", "M00001"], .OK: one value a row
 
-	edbe.query(db, "SELECT name FROM users:morgan->friend->works_at")   // `[{"name":"Acme"}]`, .OK: two hops
+	edbe.query(db, "SELECT name FROM users:m00001->friend->works_at")   // `[{"name":"Org1"}]`, .OK: two hops
 
 	// the company field holds the bare id, which is what c.id carries
-	edbe.query(db, "SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'")
+	edbe.query(db, "SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'")
 	// `[{"p.name":"Docs"}]`, .OK
 
-	edbe.query(db, "SELECT COUNT(*) AS n FROM users:morgan->*")   // `[{"n":2}]`, .OK: any edge type
+	edbe.query(db, "SELECT COUNT(*) AS n FROM users:m00001->*")   // `[{"n":2}]`, .OK: any edge type
 
-	edbe.delete(db, "users:ana")                                    // .OK; removes her edges too
-	edbe.query(db, "SELECT name FROM ?<-works_at", acme_key)        // `[{"name":"Morgan"}]`, .OK
+	edbe.delete(db, "users:a02")                                    // .OK; removes her edges too
+	edbe.query(db, "SELECT name FROM ?<-works_at", acme_key)        // `[{"name":"M00001"}]`, .OK
 	edbe.query(db, "SELECT COUNT(*) AS n FROM ?->member", docs_key) // `[{"n":0}]`, .OK
 }
 ```
@@ -143,10 +143,10 @@ search :: proc() {
 	// `[{"title":"Backups"}]`, .OK
 
 	edbe.execute(db, "CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;")   // .OK
-	edbe.query(db, "INSERT INTO people (doc) VALUES (?)", edbe.JSON(`{"name":"Jon Smith"}`))
-	edbe.query(db, "INSERT INTO people (doc) VALUES (?)", edbe.JSON(`{"name":"Joan Smyth"}`))
-	edbe.query(db, "SELECT name, similar(name, 'jon smith') AS s FROM people WHERE similar(name, 'jon smith') > 0.3 ORDER BY s DESC")
-	// `[{"name":"Jon Smith","s":1},{"name":"Joan Smyth","s":0.35294117647058826}]`, .OK
+	edbe.query(db, "INSERT INTO people (doc) VALUES (?)", edbe.JSON(`{"name":"J01 S2345"}`))
+	edbe.query(db, "INSERT INTO people (doc) VALUES (?)", edbe.JSON(`{"name":"J0A1 S2Y45"}`))
+	edbe.query(db, "SELECT name, similar(name, 'j01 s2345') AS s FROM people WHERE similar(name, 'j01 s2345') > 0.3 ORDER BY s DESC")
+	// `[{"name":"J01 S2345","s":1},{"name":"J0A1 S2Y45","s":0.35294117647058826}]`, .OK
 
 	edbe.execute(db, "CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;")   // .OK
 	edbe.query(db, "INSERT INTO docs (doc) VALUES (?)", edbe.JSON(`{"title":"a","embedding":[1,0,0]}`))
@@ -198,39 +198,39 @@ permissions :: proc() {
 	`)                                                                   // .OK
 	// org and owner refer to records in fixed collections, so they store bare ids; the policy
 	// compares owner with @principal.id, the bare id of the principal's address.
-	edbe.put(db, "orgs:acme", `{"name":"Acme"}`)                         // .OK
-	edbe.put(db, "members:morgan", `{"name":"Morgan","org":"acme"}`)     // .OK
-	edbe.put(db, "members:zed", `{"name":"Zed","org":"other"}`)          // .OK
+	edbe.put(db, "orgs:org1", `{"name":"Org1"}`)                         // .OK
+	edbe.put(db, "members:m00001", `{"name":"M00001","org":"org1"}`)     // .OK
+	edbe.put(db, "members:z01", `{"name":"Z01","org":"other"}`)          // .OK
 
-	as_member(db, "members:morgan", "INSERT INTO docs (doc) VALUES (?)",
-		edbe.JSON(`{"org":"acme","owner":"morgan","title":"Plan"}`))
+	as_member(db, "members:m00001", "INSERT INTO docs (doc) VALUES (?)",
+		edbe.JSON(`{"org":"org1","owner":"m00001","title":"Plan"}`))
 	// `[{"id":"01a1d6e5-bfc1-7000-83bf-1ba2ad52b4aa"}]`, .OK, ""
 	ids, _ := edbe.query_as(db, string, "SELECT id FROM docs WHERE title = ?", "Plan", allocator = context.temp_allocator)
 	// ["01a1d6e5-bfc1-7000-83bf-1ba2ad52b4aa"], .OK: the handle has no label
 	doc_id := ids[0]
 
-	as_member(db, "members:morgan", "SELECT name FROM members")
-	// `[{"name":"Morgan"}]`, .OK, ""                  Zed is in another org; the policy hides him
+	as_member(db, "members:m00001", "SELECT name FROM members")
+	// `[{"name":"M00001"}]`, .OK, ""                  Z01 is in another org; the policy hides him
 
-	as_member(db, "members:morgan", "SELECT * FROM members")
-	// `[{"id":"morgan","name":"Morgan"}]`, .OK, ""    org is not granted, so * leaves it out
+	as_member(db, "members:m00001", "SELECT * FROM members")
+	// `[{"id":"m00001","name":"M00001"}]`, .OK, ""    org is not granted, so * leaves it out
 
-	as_member(db, "members:morgan", "SELECT title, owner FROM docs WHERE id = ?", doc_id)
-	// `[{"title":"Plan","owner":"morgan"}]`, .OK, ""
+	as_member(db, "members:m00001", "SELECT title, owner FROM docs WHERE id = ?", doc_id)
+	// `[{"title":"Plan","owner":"m00001"}]`, .OK, ""
 
-	as_member(db, "members:zed", "SELECT title FROM docs")
-	// `[]`, .OK, ""                                   nothing from Acme is visible to Zed
+	as_member(db, "members:z01", "SELECT title FROM docs")
+	// `[]`, .OK, ""                                   nothing from Org1 is visible to Z01
 
-	as_member(db, "members:zed", "INSERT INTO docs (doc) VALUES (?)",
-		edbe.JSON(`{"org":"acme","owner":"zed","title":"Spoof"}`))
+	as_member(db, "members:z01", "INSERT INTO docs (doc) VALUES (?)",
+		edbe.JSON(`{"org":"org1","owner":"z01","title":"Spoof"}`))
 	// "", .ERR_DENIED, "row-level policy denies insert into docs"
 
-	as_member(db, "members:morgan", "UPDATE docs SET title = 'Plan 2' WHERE id = ?", doc_id)
+	as_member(db, "members:m00001", "UPDATE docs SET title = 'Plan 2' WHERE id = ?", doc_id)
 	// `[{"affected":1}]`, .OK, ""
-	as_member(db, "members:morgan", "UPDATE docs SET org = 'x' WHERE id = ?", doc_id)
+	as_member(db, "members:m00001", "UPDATE docs SET org = 'x' WHERE id = ?", doc_id)
 	// "", .ERR_DENIED, "label 'app' may not update field org of docs"
 
-	edbe.query(db, "SELECT title, org FROM docs")   // `[{"title":"Plan 2","org":"acme"}]`, .OK: the handle has no label
+	edbe.query(db, "SELECT title, org FROM docs")   // `[{"title":"Plan 2","org":"org1"}]`, .OK: the handle has no label
 }
 ```
 
@@ -319,9 +319,9 @@ references :: proc() {
 	    editors REF authors[] ON DELETE REMOVE
 	  );
 	`)                                                                                     // .OK
-	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"Ada","team":"core"}`))   // `[{"id":1}]`, .OK
-	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"Bo","team":"docs"}`))    // `[{"id":2}]`, .OK
-	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"Cy","team":"core"}`))    // `[{"id":3}]`, .OK
+	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"A01","team":"core"}`))   // `[{"id":1}]`, .OK
+	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"B2","team":"docs"}`))    // `[{"id":2}]`, .OK
+	edbe.query(db, "INSERT INTO authors (doc) VALUES (?)", edbe.JSON(`{"name":"C1","team":"core"}`))    // `[{"id":3}]`, .OK
 	edbe.query(db, "INSERT INTO posts (doc) VALUES (?)",
 		edbe.JSON(`{"title":"Pages","words":900,"author":1,"editors":[2,3]}`))   // `[{"id":1}]`, .OK
 	edbe.query(db, "INSERT INTO posts (doc) VALUES (?)",
@@ -338,7 +338,7 @@ references :: proc() {
 	// `[{"id":1,"title":"Pages"},{"id":3,"title":"Trees"}]`, .OK
 
 	edbe.query(db, "SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", "docs")
-	// `[{"p.title":"Guides","a.name":"Bo"}]`, .OK
+	// `[{"p.title":"Guides","a.name":"B2"}]`, .OK
 
 	// As a struct: a tag names the column a field takes, here a join's alias.field.
 	Byline :: struct {
@@ -347,32 +347,32 @@ references :: proc() {
 	}
 	edbe.query_as(db, Byline, "SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author ORDER BY p.id",
 		allocator = context.temp_allocator)
-	// [Byline{title = "Pages", author = "Ada"}, Byline{title = "Guides", author = "Bo"}, Byline{title = "Trees", author = "Ada"}], .OK
+	// [Byline{title = "Pages", author = "A01"}, Byline{title = "Guides", author = "B2"}, Byline{title = "Trees", author = "A01"}], .OK
 
-	edbe.query(db, "SELECT title FROM posts WHERE any(editors, '=', ?)", 3)   // `[{"title":"Pages"}]`, .OK: Cy edits it
+	edbe.query(db, "SELECT title FROM posts WHERE any(editors, '=', ?)", 3)   // `[{"title":"Pages"}]`, .OK: C1 edits it
 
 	// * over a join names each column alias.field.
 	edbe.query(db, "SELECT * FROM posts p JOIN authors a ON a.id = p.author WHERE p.id = 3")
-	// `[{"p.id":3,"p.author":1,"p.title":"Trees","p.words":1500,"a.id":1,"a.name":"Ada","a.team":"core"}]`, .OK
+	// `[{"p.id":3,"p.author":1,"p.title":"Trees","p.words":1500,"a.id":1,"a.name":"A01","a.team":"core"}]`, .OK
 
 	// Subqueries: a set, a test for "has none", and a value per row.
 	edbe.query(db, "SELECT title FROM posts WHERE author IN (SELECT id FROM authors WHERE team = ?) ORDER BY title", "core")
 	// `[{"title":"Pages"},{"title":"Trees"}]`, .OK
 
 	edbe.query(db, "SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)")
-	// `[{"name":"Cy"}]`, .OK
+	// `[{"name":"C1"}]`, .OK
 
 	edbe.query(db, "SELECT a.name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name")
-	// `[{"a.name":"Ada","posts":2},{"a.name":"Bo","posts":1},{"a.name":"Cy","posts":0}]`, .OK
+	// `[{"a.name":"A01","posts":2},{"a.name":"B2","posts":1},{"a.name":"C1","posts":0}]`, .OK
 
 	// A query as a source: totals per author, joined to the authors, largest first.
 	edbe.query(db, `
 	  WITH totals AS (SELECT author, SUM(words) AS words, COUNT(*) AS n FROM posts GROUP BY author)
 	  SELECT a.name, t.n, t.words FROM authors a JOIN totals t ON t.author = a.id
 	  ORDER BY t.words DESC`)
-	// `[{"a.name":"Ada","t.n":2,"t.words":2400},{"a.name":"Bo","t.n":1,"t.words":400}]`, .OK
+	// `[{"a.name":"A01","t.n":2,"t.words":2400},{"a.name":"B2","t.n":1,"t.words":400}]`, .OK
 
-	// ON DELETE: Bo's post goes with Bo, and Bo leaves every editors array.
+	// ON DELETE: B2's post goes with B2, and B2 leaves every editors array.
 	edbe.delete(db, "authors:2")                                          // .OK
 	edbe.query(db, "SELECT id, title, editors FROM posts ORDER BY id")
 	// `[{"id":1,"title":"Pages","editors":[3]},{"id":3,"title":"Trees","editors":null}]`, .OK

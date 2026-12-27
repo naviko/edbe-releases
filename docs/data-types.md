@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 An edbe document can contain JSON strings, numbers, booleans, nulls, arrays and objects.
 Queries read document fields by name. Nested objects and arrays use paths such as
 `address.city` and `tags[0]`.
@@ -10,13 +12,13 @@ Queries read document fields by name. Nested objects and arrays use paths such a
 
 | Value | JSON example | Usage |
 | --- | --- | --- |
-| String | `"Alex"` | Names, text, identifiers and formatted dates |
+| String | `"A101"` | Names, text, identifiers and formatted dates |
 | Integer number | `42` | Counts, quantities and whole-number values |
 | Fractional number | `19.95` | Measurements and fractional values |
 | Boolean | `true`, `false` | Flags; distinct from the strings `"true"` and `"false"` |
 | Null | `null` | An explicitly empty value |
 | Array | `["docs", "api"]` | Lists; read an element with `tags[0]` |
-| Object | `{"city":"Phoenix"}` | Nested fields; read with `address.city` |
+| Object | `{"city":"P-00001"}` | Nested fields; read with `address.city` |
 
 ```sql
 INSERT INTO products (id, doc) VALUES ('notebook', {
@@ -43,14 +45,14 @@ inside:
 
 ```sql
 SELECT name FROM products WHERE name = 'Notebook';                     -- {"name":"Notebook"}
-UPDATE products SET name = 'Alex''s notebook' WHERE id = 'notebook';   -- {"affected":1}
+UPDATE products SET name = 'A101''s notebook' WHERE id = 'notebook';   -- {"affected":1}
 ```
 
 Use parameters for application values so quotes and other characters need no escaping:
 
 ```js
-db.query("SELECT id, name FROM products WHERE name = ?", ["Alex's notebook"]);
-// [ { id: "notebook", name: "Alex's notebook" } ]
+db.query("SELECT id, name FROM products WHERE name = ?", ["A101's notebook"]);
+// [ { id: "notebook", name: "A101's notebook" } ]
 ```
 
 ## Numbers and precision

@@ -36,19 +36,19 @@ A field declared `ENCRYPTED` holds text. A write encrypts it, a read gives the t
 statements are written as for any other field:
 
 ```sql
-CREATE COLLECTION patients (name TEXT NOT NULL, ssn ENCRYPTED NOT NULL, notes ENCRYPTED, age INTEGER);
+CREATE COLLECTION profiles (name TEXT NOT NULL, token ENCRYPTED NOT NULL, notes ENCRYPTED, age INTEGER);
 
-INSERT INTO patients (id, name, ssn, age) VALUES ('1', 'Ana', '123-45-6789', 41);
+INSERT INTO profiles (id, name, token, age) VALUES ('1', 'A02', 'demo-key-01', 41);
 -- {"id":"1"}
-PUT patients:2 {"name":"Morgan","ssn":"987-65-4321","notes":"allergic to penicillin","age":36};
+PUT profiles:2 {"name":"M00001","token":"demo-key-02","notes":"demo note","age":36};
 -- {"id":"2"}
 
-SELECT * FROM patients WHERE ssn = '987-65-4321';
--- {"id":"2","age":36,"name":"Morgan","notes":"allergic to penicillin","ssn":"987-65-4321"}
+SELECT * FROM profiles WHERE token = 'demo-key-02';
+-- {"id":"2","age":36,"name":"M00001","notes":"demo note","token":"demo-key-02"}
 
-SELECT name, ssn FROM patients ORDER BY ssn;
--- {"name":"Ana","ssn":"123-45-6789"}
--- {"name":"Morgan","ssn":"987-65-4321"}
+SELECT name, token FROM profiles ORDER BY token;
+-- {"name":"A02","token":"demo-key-01"}
+-- {"name":"M00001","token":"demo-key-02"}
 ```
 
 What follows from the text being stored encrypted:
@@ -56,12 +56,9 @@ What follows from the text being stored encrypted:
 - **No index.** The same text is stored as a different value every time, so an `ENCRYPTED`
   field cannot be in an index, cannot be `UNIQUE` and takes no `CHECK`. `CREATE INDEX` on
   one is refused.
-- **Comparing reads every record.** `WHERE ssn = ...`, `ORDER BY ssn` and `GROUP BY ssn` work,
+- **Comparing reads every record.** `WHERE token = ...`, `ORDER BY token` and `GROUP BY token` work,
   by decrypting each record they pass. Find the records through another field's index where
-  you can (`WHERE clinic = ? AND ssn = ?`).
-- **Reading costs about a microsecond a record.** A scan of 100,000 records with an encrypted
-  field took 100 ms where the same records without one took 7 ms; a record read by its id
-  costs the same either way. A write costs about a microsecond more.
+  you can (`WHERE team = ? AND token = ?`).
 - **Other fields are not affected**, and neither are collections without an encrypted field.
 
 An existing field becomes encrypted with `ALTER COLLECTION c ADD FIELD f ENCRYPTED`: every
@@ -107,14 +104,14 @@ SELECT id FROM visits WHERE decrypt(reason) = 'checkup';
 
 ```sql
 -- opened without the key
-SELECT name, ssn FROM patients WHERE id = '1';
--- {"name":"Ana","ssn":"enc:v1:1g/M6TPuIty9rYvZsKwUhAAAAAAAAAAAlx2kPIU9bsUKwwrNrSUswmESWNryldgxwiQiRYM="}
-PUT patients:3 {"name":"X","ssn":"1"};
--- DB_ERR_INVALID_ARG: patients.ssn is ENCRYPTED and the database was opened without an encryption key
+SELECT name, token FROM profiles WHERE id = '1';
+-- {"name":"A02","token":"enc:v1:1g/M6TPuIty9rYvZsKwUhAAAAAAAAAAAlx2kPIU9bsUKwwrNrSUswmESWNryldgxwiQiRYM="}
+PUT profiles:3 {"name":"X","token":"1"};
+-- DB_ERR_INVALID_ARG: profiles.token is ENCRYPTED and the database was opened without an encryption key
 
 -- opened with another key
-SELECT ssn FROM patients;
--- DB_ERR_DENIED: patients.ssn was not encrypted with the key this database was opened with, or was changed since
+SELECT token FROM profiles;
+-- DB_ERR_DENIED: profiles.token was not encrypted with the key this database was opened with, or was changed since
 ```
 
 Text that begins with `enc:v1:` and was not encrypted with the database's key is refused when

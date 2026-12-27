@@ -22,7 +22,7 @@ CREATE COLLECTION users ID STRING;                -- (no rows)
 | --- | --- | --- | --- | --- |
 | `UUID` | a UUIDv7 as 36-character lowercase text, e.g. `018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10` | any string | a string | the default: unique everywhere without coordination, time-ordered |
 | `INTEGER` | the next number from a per-collection counter | integers 0 .. 2^53-1 (`7`, not `007` or `abc`) | a number | invoice numbers, ticket numbers, anything people read |
-| `STRING` | none; omitting the id is `DB_ERR_INVALID_ARG` | any string | a string | natural keys such as `users:morgan`, `countries:fr` |
+| `STRING` | none; omitting the id is `DB_ERR_INVALID_ARG` | any string | a string | natural keys such as `users:m00001`, `zones:z1` |
 
 A collection created implicitly by its first write is `ID UUID`. The kind is fixed at creation:
 `CREATE COLLECTION` on an existing name fails with `DB_ERR_EXISTS`, so to change a kind, drop
@@ -37,9 +37,9 @@ includes it; a stored document field named `id` is shadowed by it and stays reac
 
 ```sql
 CREATE COLLECTION invoices ID INTEGER START 100;     -- (no rows)
-PUT users:morgan {"name":"Morgan"};                  -- {"id":"morgan"}
+PUT users:m00001 {"name":"M00001"};                  -- {"id":"m00001"}
 INSERT INTO invoices (doc) VALUES ({"total":10});    -- {"id":100}
-SELECT id, collection, name FROM users;              -- {"id":"morgan","collection":"users","name":"Morgan"}
+SELECT id, collection, name FROM users;              -- {"id":"m00001","collection":"users","name":"M00001"}
 GET invoices:100;                                    -- {"id":100,"total":10}
 ```
 
@@ -48,8 +48,8 @@ GET invoices:100;                                    -- {"id":100,"total":10}
 An id has the type its collection gives it, and a comparison with `id` is typed the same
 way. In an `INTEGER` collection the id is a number: `id = 7`, `id = 7.0` and a parameter
 bound to `7` find record 7; text (`'7'`, a parameter bound to `"7"`) and `7.5` find nothing.
-In every other collection the id is text and compares exactly: `id = 'morgan'` finds
-`users:morgan`, `id = 'users:morgan'` finds nothing, and no number equals a text id. The
+In every other collection the id is text and compares exactly: `id = 'm00001'` finds
+`users:m00001`, `id = 'users:m00001'` finds nothing, and no number equals a text id. The
 same typing applies to `id IN (...)`, to `id IN (SELECT ...)` and to a join on an id, which
 gives the same rows whichever collection it starts from: a field joins an `INTEGER` id when
 it holds the number, a text id when it holds the same text.
@@ -60,14 +60,14 @@ collection, and `id != 7` for every record of a collection with text ids. An ord
 comparison (`<`, `>`, `BETWEEN`) with a value of the other type matches nothing: write
 `id > 7` for an `INTEGER` collection, `id > 'm'` for text ids.
 
-An address (`GET invoices:7`, `PUT users:morgan`) is the record's name written out, not a
+An address (`GET invoices:7`, `PUT users:m00001`) is the record's name written out, not a
 comparison: it is spelled the same way for every kind of id.
 
 ```sql
 CREATE COLLECTION invoices ID INTEGER;                      -- (no rows)
 INSERT INTO invoices (id, doc) VALUES (7, {"total":70});    -- {"id":7}
 INSERT INTO invoices (id, doc) VALUES (8, {"total":80});    -- {"id":8}
-PUT users:morgan {"name":"Morgan"};                         -- {"id":"morgan"}
+PUT users:m00001 {"name":"M00001"};                         -- {"id":"m00001"}
 PUT users:7 {"name":"Seven"};                               -- {"id":"7"}
 
 SELECT id FROM invoices WHERE id = 7;                -- {"id":7}
@@ -84,15 +84,15 @@ SELECT id FROM users WHERE id = '7';                 -- {"id":"7"}
 SELECT id FROM users WHERE id = 7;                   -- (no rows)
 SELECT id FROM users WHERE id != 7 ORDER BY id;
 -- {"id":"7"}
--- {"id":"morgan"}
-SELECT id FROM users WHERE id = 'users:morgan';      -- (no rows)
+-- {"id":"m00001"}
+SELECT id FROM users WHERE id = 'users:m00001';      -- (no rows)
 ```
 
 A field that refers to another record stores the target's bare id when the target collection
-is fixed (`{"owner":"morgan"}`, `{"invoice":7}`), and joins on it directly; declare it as a
+is fixed (`{"owner":"m00001"}`, `{"invoice":7}`), and joins on it directly; declare it as a
 [reference](schemas.md#references) to have the database check it. A reference that may
-point into several collections stores the address (`"users:morgan"`) or an object
-`{"collection":"users","id":"morgan"}`; a traversal accepts either as its start.
+point into several collections stores the address (`"users:m00001"`) or an object
+`{"collection":"users","id":"m00001"}`; a traversal accepts either as its start.
 
 ## Writing with a generated id
 
@@ -151,7 +151,7 @@ ids: any string is accepted.
 An `INSERT` policy sees the record's final id, generated or explicit, so a policy such as
 `GRANT INSERT ON notes TO app WHERE id = 1` works with generated ids. A generated insert
 that is denied uses up no number. The acting user is the address in `@principal`
-(`'users:morgan'`) and its parts in `@principal.id` (`'morgan'`, or a number for an `INTEGER`
+(`'users:m00001'`) and its parts in `@principal.id` (`'m00001'`, or a number for an `INTEGER`
 collection) and `@principal.collection`: compare a field holding user ids with
 `@principal.id`, one holding addresses with `@principal`.
 

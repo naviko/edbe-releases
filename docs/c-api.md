@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Import numeric samples in one call](sdk/c/best-practices.md)
+
 The [native archive](https://github.com/naviko/edbe-releases/releases/tag/v0.1.9)
 for your platform contains `edbe.h`, the stable ABI (1.12) used by every binding.
 Link `libedbe.a` statically or `libedbe.so` / `libedbe.dylib` dynamically.
@@ -71,7 +73,7 @@ The limits behind these statuses, with their values, are listed in
 
 ## Value types
 
-`DB_Value.type` is one of `DB_TYPE_NULL`, `DB_TYPE_BOOL` (`uint8_t`), `DB_TYPE_INT64`,
+`DB_Value.type` holds a `DB_Type`, one of `DB_TYPE_NULL`, `DB_TYPE_BOOL` (`uint8_t`), `DB_TYPE_INT64`,
 `DB_TYPE_UINT64` (an integer past the signed 64-bit range), `DB_TYPE_FLOAT64`,
 `DB_TYPE_STRING`, `DB_TYPE_BYTES`, `DB_TYPE_JSON` (a document or nested value, readable with
 `db_json_get` or `db_value_to_json`; JSON text when passed in) and `DB_TYPE_KEY` (a record
@@ -101,8 +103,8 @@ address as text, `"users:1"`). The `id` column of results is the record's own id
 | --- | --- | --- |
 | `struct_size` | `sizeof(DB_Options)` | set by `db_options_init` |
 | `page_size` | 4096 (0 also means 4096) | page size of a new file: a power of two from 512 to 32768, else `DB_ERR_INVALID_ARG`; an existing file keeps its own |
-| `mode` | `DB_MODE_DEFAULT` | `DB_MODE_DEFAULT`: a commit survives a crash of the process or the OS, on Linux also a power loss. `DB_MODE_DURABLE`: also a power loss on macOS; on Linux the same as `DB_MODE_DEFAULT`. `DB_MODE_FAST`: survives a crash of the process; a crash of the OS or a power loss may drop the most recent commits, never the file; much cheaper for many small commits. `DB_MODE_CUSTOM`: `durability` and `wal` as given, for testing. See [storage](storage.md#durability-modes) |
-| `durability`, `wal` | `DB_DURABILITY_FSYNC`, 0 | read only with `DB_MODE_CUSTOM`: `DB_DURABILITY_FULL`, `_FSYNC`, `_RELAXED` or `_NONE`, and whether commits go through `<path>.wal` |
+| `mode` (`DB_Mode`) | `DB_MODE_DEFAULT` | `DB_MODE_DEFAULT`: a commit survives a crash of the process or the OS, on Linux also a power loss. `DB_MODE_DURABLE`: also a power loss on macOS; on Linux the same as `DB_MODE_DEFAULT`. `DB_MODE_FAST`: survives a crash of the process; a crash of the OS or a power loss may drop the most recent commits, never the file; much cheaper for many small commits. `DB_MODE_CUSTOM`: `durability` and `wal` as given, for testing. See [storage](storage.md#durability-modes) |
+| `durability` (`DB_Durability`), `wal` | `DB_DURABILITY_FSYNC`, 0 | read only with `DB_MODE_CUSTOM`: `DB_DURABILITY_FULL`, `DB_DURABILITY_FSYNC`, `DB_DURABILITY_RELAXED` or `DB_DURABILITY_NONE`, and whether commits go through `<path>.wal` |
 | `wal_checkpoint_bytes` | 16 MB (0 also means 16 MB) | `DB_MODE_FAST`: how large `<path>.wal` grows before its commits are moved into the main file |
 | `encryption_key`, `encryption_key_len` | `NULL`, 0 (none) | the key `encrypt()`, `decrypt()` and `ENCRYPTED` fields use: any bytes, at most 4096. `db_open` reads it and keeps no pointer to it (see [encryption](encryption.md)) |
 | `read_only` | 0 | refuse every write with `DB_ERR_READONLY` |
@@ -160,7 +162,7 @@ See [permissions](permissions.md).
 | `db_stmt_rows_json(stmt, &json)` | run to the end and return every row as one JSON array (`[]` for none), valid until reset or finalize |
 | `db_stmt_run(stmt, values, count, &json)` | one run in one call: reset, bind `count` values in order from the first placeholder, run to the end and return every row as one JSON array, valid until the statement's next call |
 | `db_stmt_row(stmt, step, values, names, room, &count)` | a row in one call (ABI 1.12), for a caller that pays for each call into the engine: with `step` not 0 the statement is stepped first, and that status returned when it is not `DB_ROW`. `count` (may be `NULL`) is the row's column count. When the row has at most `room` columns, `values[i]` and `names[i]` (either array may be `NULL`) are column `i` as `db_result_value` and `db_result_column_name` give them, valid as long as the row is; with more columns nothing is written: make room and call again with `step` 0 |
-| `db_stmt_run_many(stmt, params_json, &json)` | run the statement once for each list of values in `params_json`, a JSON array of arrays such as `[[1,{"name":"Ann"}],[2,{"name":"Bob"}]]` (an object or an array is bound as a document), and return the rows of every run as one JSON array, valid until the statement's next call. A batch that writes, on a statement prepared on the handle, is one transaction, committed once (since ABI 1.12): a run that fails ends the call with its error and nothing of the batch is kept. On a statement of a transaction, or under the handle's `BEGIN`, the runs before the failing one stay in that transaction. The statement is left as after `db_stmt_reset`, with no value bound, however the call ends |
+| `db_stmt_run_many(stmt, params_json, &json)` | run the statement once for each list of values in `params_json`, a JSON array of arrays such as `[[1,{"name":"A03"}],[2,{"name":"B03"}]]` (an object or an array is bound as a document), and return the rows of every run as one JSON array, valid until the statement's next call. A batch that writes, on a statement prepared on the handle, is one transaction, committed once (since ABI 1.12): a run that fails ends the call with its error and nothing of the batch is kept. On a statement of a transaction, or under the handle's `BEGIN`, the runs before the failing one stay in that transaction. The statement is left as after `db_stmt_reset`, with no value bound, however the call ends |
 | `db_stmt_run_values(stmt, values, row_count, column_count, &affected)` | the batch for a caller that reads no rows (ABI 1.11): run the statement once for each of `row_count` rows of `column_count` values, `values[row * column_count + column]`, bound in order from the first placeholder, each of `db_bind`'s types as it is (a `DB_TYPE_BYTES` value is stored as those bytes). No JSON is written or parsed and no rows are built. `affected` (may be `NULL`) is the records the runs wrote: one for an `INSERT`, a `PUT` or a `DELETE` by key, the count of an `UPDATE` or `DELETE FROM`. The batch is one transaction as `db_stmt_run_many`'s is: a run that fails ends the call with its error, nothing of the batch is kept and `affected` is 0; on a statement of a transaction, or under the handle's `BEGIN`, the runs before the failing one stay in it and `affected` is their count. The statement is left as after `db_stmt_reset`, with no value bound, however the call ends, refused for its arguments included |
 | `db_stmt_batch_begin(stmt)`, `db_stmt_batch_end(stmt, keep)` | a batch the caller runs a piece at a time (ABI 1.12): values no batch call carries with rows returned, or more runs than one call is given. Between the two calls every run of the statement (`db_step`, `db_stmt_run`, a batch call) is part of one transaction, where one batch call's runs would be: a statement that writes, prepared on a handle with no `BEGIN` open; elsewhere the two calls change nothing. `db_stmt_batch_end` resets the statement and commits, or with `keep` 0 rolls back. A statement finalized inside a batch keeps nothing of it |
 | `db_stmt_reset(stmt)` | release the previous bindings and result for another run. The statement still needs `db_stmt_finalize` before closing the database |
@@ -191,17 +193,21 @@ A placeholder left unbound when the statement runs is `NULL`. A statement from
 
 ## Transactions
 
+Choose a `DB_Tx_Mode` at begin. Use `DB_TX_READ` for a snapshot or `DB_TX_WRITE` for a unit of work that can change records.
+
 | Function | Purpose |
 | --- | --- |
 | `db_begin(db, DB_TX_READ \| DB_TX_WRITE, &tx)` | start; a write transaction takes the single writer slot (waits `busy_timeout_ms`) |
 | `db_begin_as(db, mode, label, principal, &tx)` | `db_begin` with the transaction's label and principal set (`NULL` keeps the handle's), in one call |
 | `db_tx_execute(tx, sql)`, `db_tx_query(tx, sql, &result)` | statements inside it; free results before committing |
-| `db_tx_get`, `db_tx_put`, `db_tx_delete` | key-value inside it; `db_tx_get`'s value is valid for the transaction |
+| `db_tx_get(tx, key, &out_value)`, `db_tx_put(tx, key, value)`, `db_tx_delete(tx, key)` | key-value inside it; `db_tx_get`'s value is valid for the transaction |
 | `db_tx_insert(tx, collection, value, &key)` | generated id inside it; the id text is valid for the transaction |
 | `db_tx_set_payload(tx, data)` | opaque bytes stored with the commit's journal entry (up to 64 MiB) |
 | `db_commit(tx)` / `db_rollback(tx)` | end it; both release the handle |
 
 ## Asynchronous jobs
+
+The `DB_Completion` callback has signature `void done(void *ctx, DB_Status status, DB_Result *result)`. Keep `ctx` alive until the callback returns.
 
 | Function | Purpose |
 | --- | --- |
@@ -245,6 +251,8 @@ replica flow.
 
 ## Change sets
 
+The `DB_Commit_Fn` callback has signature `void hook(void *ctx, uint64_t txid, DB_Slice changes)`. Copy any bytes needed after the callback returns.
+
 A write transaction notes what its commit changes when the handle has a commit hook or a
 journal (nothing is kept otherwise): each record inserted, updated or deleted, the net
 difference per record in the order the records were first written (inserted then changed is an
@@ -258,8 +266,8 @@ Since ABI 1.9.
 | `db_set_commit_hook(db, fn, ctx, flags)` | `fn(ctx, txid, changes)` once each commit is durable, on the committing thread, the set valid during the call; `fn` `NULL` removes it. `flags` `DB_CHANGES_DELETED_DOCS`: a delete carries the document it removed (from the next transaction on, the journal's sets too) |
 | `db_changes_next(changes, &pos, &change)` | the entry at `pos` (start at 0) as a `DB_Change`, pointing into `changes`: `DB_OK`, or `DB_DONE` at the end |
 
-`DB_Change`: `kind` (`DB_CHANGE_INSERT`, `_UPDATE`, `_DELETE`, `_COLLECTION`, `_SCHEMA`,
-`_GRANTS`, `_EDGES`), `flags` (`DB_CHANGE_ID_INTEGER`: the id is a number), `collection` (empty
+`DB_Change`: `kind` (`DB_CHANGE_INSERT`, `DB_CHANGE_UPDATE`, `DB_CHANGE_DELETE`, `DB_CHANGE_COLLECTION`,
+`DB_CHANGE_SCHEMA`, `DB_CHANGE_GRANTS`, `DB_CHANGE_EDGES`), `flags` (`DB_CHANGE_ID_INTEGER`: the id is a number), `collection` (empty
 for schema, grants and edges), `id` (the bare id as text) and `doc` (a delete's document, JSON
 text, with `DB_CHANGES_DELETED_DOCS`).
 
@@ -271,7 +279,7 @@ static void on_commit(void *ctx, uint64_t txid, DB_Slice changes) {
                (int)c.collection.length, (const char *)c.collection.data, (int)c.id.length, (const char *)c.id.data);
 }
 db_set_commit_hook(db, on_commit, NULL, 0);
-db_execute(db, "CREATE COLLECTION users; PUT users:1 {\"name\":\"Ada\"};");
+db_execute(db, "CREATE COLLECTION users; PUT users:1 {\"name\":\"A01\"};");
 /* 1 5          (the schema changed)
    2 1 users 1  (users:1 inserted) */
 ```
@@ -287,7 +295,7 @@ edbe::Database db;
 db.set_commit_hook([](uint64_t txid, const std::vector<edbe::Change>& changes) {
     for (auto& c : changes) std::cout << txid << " " << c.kind << " " << c.collection << " " << c.id << "\n";
 });
-db.put("users:1", "{\"name\":\"Ada\"}");
+db.put("users:1", "{\"name\":\"A01\"}");
 // 1 insert users 1
 // 1 schema          (the write created the collection)
 db.set_commit_hook(nullptr);
@@ -320,6 +328,8 @@ fraction), `std::string`, `edbe::Bytes` (a `std::vector<uint8_t>`) and `edbe::Js
 `text` is the JSON text of a nested object or array. The `id` column is the record's own
 id: a number in an `ID INTEGER` collection, text otherwise.
 
+### Owned rows
+
 An `edbe::Row` is the values of one row, copied out of the engine. Rows with the same
 columns share one list of names; a statement that lists its columns has them in every row
 (a field a record lacks is `NULL`), and `SELECT *` gives each row its record's own. A row
@@ -347,24 +357,24 @@ The rules of `get<T>`, the same for a `Row`, a `Reader`, a tuple and a single va
 ```cpp
 edbe::Database db;
 db.execute("CREATE COLLECTION orders ID INTEGER;");
-db.put("staff:lee", R"({"name":"Lee","age":41,"tags":["admin","ops"],"rate":52.5})");
-db.put("staff:kim", R"({"name":"Kim","age":29})");
+db.put("staff:l01", R"({"name":"L01","age":41,"tags":["admin","ops"],"rate":52.5})");
+db.put("staff:k01", R"({"name":"K01","age":29})");
 db.put("orders:7", R"({"total":120})");
 
 db.query("SELECT id, name, age FROM staff ORDER BY name");
-// [ { "id": "kim", "name": "Kim", "age": 29 }, { "id": "lee", "name": "Lee", "age": 41 } ]
+// [ { "id": "k01", "name": "K01", "age": 29 }, { "id": "l01", "name": "L01", "age": 41 } ]
 
 db.query("SELECT * FROM staff ORDER BY id");                           // each row has its record's fields
-// [ { "id": "kim", "age": 29, "name": "Kim" }, { "id": "lee", "age": 41, "name": "Lee", "rate": 52.5, "tags": ["admin","ops"] } ]
+// [ { "id": "k01", "age": 29, "name": "K01" }, { "id": "l01", "age": 41, "name": "L01", "rate": 52.5, "tags": ["admin","ops"] } ]
 
-edbe::Row row = db.query("SELECT id, name, age, rate, tags, nick FROM staff WHERE id = 'lee'")[0];
-// { "id": "lee", "name": "Lee", "age": 41, "rate": 52.5, "tags": ["admin","ops"], "nick": null }
+edbe::Row row = db.query("SELECT id, name, age, rate, tags, nick FROM staff WHERE id = 'l01'")[0];
+// { "id": "l01", "name": "L01", "age": 41, "rate": 52.5, "tags": ["admin","ops"], "nick": null }
 
-row["name"];                                    // "Lee"    (a std::string)
+row["name"];                                    // "L01"    (a std::string)
 row["age"];                                     // 41       (an int64_t)
 row[3];                                         // 52.5     (a double)
 row["nick"];                                    // NULL     (a std::monostate)
-row.get<std::string>("name");                   // "Lee"
+row.get<std::string>("name");                   // "L01"
 row.get<int>("age");                            // 41
 row.get<double>("age");                         // 41.0
 row.get<edbe::Json>("tags").text;               // "[\"admin\",\"ops\"]"
@@ -382,42 +392,44 @@ row.get<std::string>("email");
 // throws edbe::Error: DB_ERR_INVALID_ARG: the row has no column email to read as text
 row.get<std::optional<std::string>>("email");   // std::nullopt
 row.to_json();
-// "{\"id\":\"lee\",\"name\":\"Lee\",\"age\":41,\"rate\":52.5,\"tags\":[\"admin\",\"ops\"],\"nick\":null}"
+// "{\"id\":\"l01\",\"name\":\"L01\",\"age\":41,\"rate\":52.5,\"tags\":[\"admin\",\"ops\"],\"nick\":null}"
 
 db.query<std::tuple<std::string, int>>("SELECT name, age FROM staff ORDER BY name");   // a tuple: the columns in order
-// [ ("Kim", 29), ("Lee", 41) ]
+// [ ("K01", 29), ("L01", 41) ]
 db.query<std::string>("SELECT name FROM staff ORDER BY name");                         // one value a row: the first column
-// [ "Kim", "Lee" ]
+// [ "K01", "L01" ]
 db.query<std::optional<double>>("SELECT rate FROM staff ORDER BY name");
 // [ std::nullopt, 52.5 ]
 db.query<int64_t>("SELECT id FROM orders");                                            // ID INTEGER: the id is a number
 // [ 7 ]
 db.query<std::string>("SELECT id FROM staff ORDER BY id");                             // any other collection: text
-// [ "kim", "lee" ]
+// [ "k01", "l01" ]
 db.query<int64_t>("SELECT id FROM staff");
 // throws edbe::Error: DB_ERR_INVALID_ARG: column id holds text, not a whole number that fits int64
 
 struct Person { std::string name; int age; };
 db.query("SELECT * FROM staff ORDER BY name", [](const edbe::Row& r) { return Person{r.get<std::string>("name"), r.get<int>("age")}; });
-// [ Person{"Kim", 29}, Person{"Lee", 41} ]    (a std::vector<Person>)
+// [ Person{"K01", 29}, Person{"L01", 41} ]    (a std::vector<Person>)
 db.query("SELECT name, age FROM staff ORDER BY name", [](edbe::Reader& r) { return Person{r.get<std::string>(0), r.get<int>(1)}; });
-// [ Person{"Kim", 29}, Person{"Lee", 41} ]
+// [ Person{"K01", 29}, Person{"L01", 41} ]
 
-db.get("staff:kim");                            // { "id": "kim", "age": 29, "name": "Kim" }
+db.get("staff:k01");                            // { "id": "k01", "age": 29, "name": "K01" }
 db.get("staff:nobody");                         // std::nullopt
 
 edbe::Statement older = db.prepare("SELECT name, age FROM staff WHERE age > ? ORDER BY name");
-older.all(30);                                  // [ { "name": "Lee", "age": 41 } ]
-older.get<std::string>(30);                     // "Lee"
+older.all(30);                                  // [ { "name": "L01", "age": 41 } ]
+older.get<std::string>(30);                     // "L01"
 older.get(50);                                  // std::nullopt
 
 db.query_json("SELECT name, age FROM staff ORDER BY name");
-// [ "{\"name\":\"Kim\",\"age\":29}", "{\"name\":\"Lee\",\"age\":41}" ]
+// [ "{\"name\":\"K01\",\"age\":29}", "{\"name\":\"L01\",\"age\":41}" ]
 
 db.query("PUT orders {\"total\":5};");          // [ { "id": 8 } ]
-db.query("UPDATE staff SET age = 30 WHERE id = 'kim';");
+db.query("UPDATE staff SET age = 30 WHERE id = 'k01';");
 // [ { "affected": 1 } ]
 ```
+
+### Forward-only readers
 
 An `edbe::Reader` reads the rows of one run forward, one at a time, from the engine's own
 row: no JSON, no `Row`, and nothing copied but what `get<T>` returns. It is what a large
@@ -441,7 +453,7 @@ the transaction ends.
 ```cpp
 edbe::Reader r = older.reader(20);
 while (r.next()) {
-    std::string_view name = r.get<std::string_view>(0);    // "Kim", then "Lee"
+    std::string_view name = r.get<std::string_view>(0);    // "K01", then "L01"
     int64_t age = r.get<int64_t>(1);                        // 30, then 41
 }
 ```

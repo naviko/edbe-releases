@@ -11,12 +11,12 @@ each value as what the record holds, or as a type of yours ([`query_as`](#query_
 they are read from the engine's own rows, so no JSON is written or parsed on the way.
 `query_json` and `get_json` return the engine's JSON text instead. A record is addressed by a string
 of the form `collection:id` (`get`, `put`, `delete`, `GET`, `PUT`, `LINK` and traversal starts
-take one); its id on its own (`"morgan"`, `100`) is what the `id` column carries, what an
+take one); its id on its own (`"m00001"`, `100`) is what the `id` column carries, what an
 `INSERT` returns, and what `WHERE id = ?` compares against.
 
 Examples show the value a call returns after `?`; a call written without `?` shows the whole
 `Result`. Values are shown as Rust prints them with `{:?}`; a `Row` prints as the JSON of one
-object, so a `Vec<Row>` reads `[{"name":"Ana"}, {"name":"Bo"}]`.
+object, so a `Vec<Row>` reads `[{"name":"A02"}, {"name":"B2"}]`.
 
 ## Database
 
@@ -40,12 +40,12 @@ defaults; [`open_with_options`](#databaseopen_with_optionspath-options) sets the
 
 ```rust
 let db = Database::open_with("app.edbe", Mode::Fast, false)?;
-db.put("users:morgan", r#"{"name":"Morgan"}"#)?;     // ()
+db.put("users:m00001", r#"{"name":"M00001"}"#)?;     // ()
 drop(db);
 
 let ro = Database::open_with("app.edbe", Mode::Default, true)?;
-ro.get("users:morgan")?;                             // Some({"id":"morgan","name":"Morgan"})
-ro.put("users:ana", r#"{"name":"Ana"}"#)
+ro.get("users:m00001")?;                             // Some({"id":"m00001","name":"M00001"})
+ro.put("users:a02", r#"{"name":"A02"}"#)
 // Err(Error { status: -9, name: "DB_ERR_READONLY", message: "the database is open read-only", pos: 0 })
 ```
 
@@ -102,10 +102,10 @@ the open and never written to the file.
 
 ```rust
 let db = Database::open_with_key(":memory:", &Options::default(), b"0123456789abcdef0123456789abcdef")?;
-db.execute("CREATE COLLECTION people (name TEXT, ssn ENCRYPTED)", &[])?;
-db.execute("PUT people:1 {\"name\":\"Ada\",\"ssn\":\"111-11-1111\"}", &[])?;
-let names: Vec<String> = db.query_as("SELECT name FROM people WHERE ssn = ?", &[Value::Text("111-11-1111")])?;
-// ["Ada"]
+db.execute("CREATE COLLECTION people (name TEXT, token ENCRYPTED)", &[])?;
+db.execute("PUT people:1 {\"name\":\"A01\",\"token\":\"demo-key-03\"}", &[])?;
+let names: Vec<String> = db.query_as("SELECT name FROM people WHERE token = ?", &[Value::Text("demo-key-03")])?;
+// ["A01"]
 ```
 
 ### execute(sql, params)
@@ -116,10 +116,10 @@ none (`&[]`) the text may be a script of several statements, and a `?` in it fai
 
 ```rust
 db.execute("CREATE COLLECTION invoices ID INTEGER;", &[])?;                              // ()
-db.execute(r#"PUT users:morgan {"name":"Morgan","city":"Miami","age":31};"#, &[])?;     // () (the {"id"} row is discarded)
+db.execute(r#"PUT users:m00001 {"name":"M00001","city":"M-001","age":31};"#, &[])?;     // () (the {"id"} row is discarded)
 db.execute("BEGIN; DELETE users:old; DELETE users:older; COMMIT;", &[])?;                // (); a script
-db.execute("UPDATE users SET age = ? WHERE id = ?", &[Value::Int(31), "morgan".into()])?;   // ()
-db.execute("UPDATE users SET age = ? WHERE id = 'morgan';", &[])
+db.execute("UPDATE users SET age = ? WHERE id = ?", &[Value::Int(31), "m00001".into()])?;   // ()
+db.execute("UPDATE users SET age = ? WHERE id = 'm00001';", &[])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "not enough parameters bound", pos: 0 })
 ```
 
@@ -132,27 +132,27 @@ key, `LINK`) return an empty one; `PUT` and `INSERT` return one row holding the 
 changed. The rows are collected before `query` returns.
 
 ```rust
-db.put("users:ana", r#"{"name":"Ana","city":"Miami","age":27}"#)?;   // ()
-db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["Miami".into()])?;
-// [{"name":"Morgan","age":31}, {"name":"Ana","age":27}]
+db.put("users:a02", r#"{"name":"A02","city":"M-001","age":27}"#)?;   // ()
+db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["M-001".into()])?;
+// [{"name":"M00001","age":31}, {"name":"A02","age":27}]
 
 db.query(r#"PUT projects {"name":"Docs"};"#, &[])?;
 // [{"id":"01a1d6d0-0e73-7000-b036-248e2aae245c"}]
 
-db.query("UPDATE users SET age = ? WHERE id = ?", &[Value::Int(32), "morgan".into()])?;
+db.query("UPDATE users SET age = ? WHERE id = ?", &[Value::Int(32), "m00001".into()])?;
 // [{"affected":1}]
 
 db.query("UPDATE users SET age = ? WHERE id = ?", &[Value::Int(32), "nobody".into()])?;
 // [{"affected":0}]
 
-db.query("GET users:morgan;", &[])?;
-// [{"id":"morgan","age":32,"city":"Miami","name":"Morgan"}]
+db.query("GET users:m00001;", &[])?;
+// [{"id":"m00001","age":32,"city":"M-001","name":"M00001"}]
 
 db.query("GET users:nobody;", &[])?;
 // []
 
-db.query("SELECT id, collection, name FROM users WHERE id = ?", &["morgan".into()])?;
-// [{"id":"morgan","collection":"users","name":"Morgan"}]
+db.query("SELECT id, collection, name FROM users WHERE id = ?", &["m00001".into()])?;
+// [{"id":"m00001","collection":"users","name":"M00001"}]
 
 db.query("SELECT COUNT(*) AS n FROM users", &[])?;
 // [{"n":2}]
@@ -160,8 +160,8 @@ db.query("SELECT COUNT(*) AS n FROM users", &[])?;
 db.query("SELECT COUNT(*) FROM users", &[])?;
 // [{"COUNT(*)":2}]
 
-db.query("EXPLAIN SELECT name FROM users WHERE city = 'Tampa';", &[])?;
-// [{"depth":0,"operator":"Project","detail":"name","est_rows":1}, {"depth":1,"operator":"Filter","detail":"city = 'Tampa'","est_rows":1}, {"depth":2,"operator":"CollectionScan","detail":"users","est_rows":2}]
+db.query("EXPLAIN SELECT name FROM users WHERE city = 'T-001';", &[])?;
+// [{"depth":0,"operator":"Project","detail":"name","est_rows":1}, {"depth":1,"operator":"Filter","detail":"city = 'T-001'","est_rows":1}, {"depth":2,"operator":"CollectionScan","detail":"users","est_rows":2}]
 
 db.query("PUT x:1 ?; PUT x:2 ?;", &[Value::Json(r#"{"a":1}"#)])?;
 // [{"id":"2"}]   the last statement's rows; each statement binds the same parameters
@@ -174,9 +174,9 @@ has the column `p.name`. `SELECT *` over one source keeps the bare field names; 
 names each column `alias.field`:
 
 ```rust
-db.execute(r#"PUT authors:1 {"name":"Ada","team":"core"}; PUT posts:3 {"author":"1","title":"Trees"};"#, &[])?;
+db.execute(r#"PUT authors:1 {"name":"A01","team":"core"}; PUT posts:3 {"author":"1","title":"Trees"};"#, &[])?;
 db.query("SELECT * FROM posts p JOIN authors a ON a.id = p.author WHERE p.id = '3'", &[])?;
-// [{"p.id":"3","p.author":"1","p.title":"Trees","a.id":"1","a.name":"Ada","a.team":"core"}]
+// [{"p.id":"3","p.author":"1","p.title":"Trees","a.id":"1","a.name":"A01","a.team":"core"}]
 ```
 
 The `id` column is the record's own id, typed by the collection: text for UUID and
@@ -201,12 +201,12 @@ go from the engine's row straight into the `T`s.
 struct User { id: String, name: String, age: Option<i64> }
 edbe::from_row!(User { id, name, age });
 
-db.query_as::<User>("SELECT * FROM users WHERE city = ? ORDER BY age DESC", &["Miami".into()])?;
-// [User { id: "morgan", name: "Morgan", age: Some(32) }, User { id: "ana", name: "Ana", age: Some(27) }]
-db.query_as::<(String, i64)>("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["Miami".into()])?;
-// [("Morgan", 32), ("Ana", 27)]
-db.query_as::<String>("SELECT name FROM users WHERE city = ? ORDER BY name", &["Miami".into()])?;
-// ["Ana", "Morgan"]
+db.query_as::<User>("SELECT * FROM users WHERE city = ? ORDER BY age DESC", &["M-001".into()])?;
+// [User { id: "m00001", name: "M00001", age: Some(32) }, User { id: "a02", name: "A02", age: Some(27) }]
+db.query_as::<(String, i64)>("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["M-001".into()])?;
+// [("M00001", 32), ("A02", 27)]
+db.query_as::<String>("SELECT name FROM users WHERE city = ? ORDER BY name", &["M-001".into()])?;
+// ["A02", "M00001"]
 db.query_as::<i64>("SELECT COUNT(*) FROM users", &[])?;     // [3]
 db.query_as::<i64>("SELECT name FROM users", &[])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column name holds text, not a whole number that fits i64", pos: -1 })
@@ -222,8 +222,8 @@ row (`"[]"` for none): for a caller that hands the text on, to an HTTP response 
 Integers are exact in it up to 2^64 - 1, and bytes are hexadecimal text.
 
 ```rust
-db.query_json("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["Miami".into()])?;
-// "[{\"name\":\"Morgan\",\"age\":32},{\"name\":\"Ana\",\"age\":27}]"
+db.query_json("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", &["M-001".into()])?;
+// "[{\"name\":\"M00001\",\"age\":32},{\"name\":\"A02\",\"age\":27}]"
 db.query_json("GET users:nobody;", &[])?;   // "[]"
 ```
 
@@ -236,12 +236,12 @@ does, and `get_json` as the JSON text of one object. A malformed address is
 `DB_ERR_INVALID_ARG`.
 
 ```rust
-db.get("users:morgan")?;    // Some({"id":"morgan","age":32,"city":"Miami","name":"Morgan"})
+db.get("users:m00001")?;    // Some({"id":"m00001","age":32,"city":"M-001","name":"M00001"})
 db.get("users:nobody")?;    // None
-db.get_as::<User>("users:morgan")?;   // Some(User { id: "morgan", name: "Morgan", age: Some(32) })
+db.get_as::<User>("users:m00001")?;   // Some(User { id: "m00001", name: "M00001", age: Some(32) })
 db.get_as::<User>("users:nobody")?;   // None
-db.get_json("users:morgan")?;         // Some("{\"id\":\"morgan\",\"age\":32,\"city\":\"Miami\",\"name\":\"Morgan\"}")
-db.get("morgan")
+db.get_json("users:m00001")?;         // Some("{\"id\":\"m00001\",\"age\":32,\"city\":\"M-001\",\"name\":\"M00001\"}")
+db.get("m00001")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "malformed record key (expected collection:id)", pos: 4 })
 ```
 
@@ -255,15 +255,15 @@ prints in hexadecimal). `query("PUT collection:id ?", ...)` returns `[{"id": id}
 write.
 
 ```rust
-db.put("users:morgan", r#"{"name":"Morgan","age":31}"#)?;                     // ()
-db.put("users:morgan", r#"{"name":"Morgan","age":32}"#)?;                     // ()  (replaced)
-db.query("PUT users:ana ?", &[Value::Json(r#"{"name":"Ana"}"#)])?;           // [{"id":"ana"}]
+db.put("users:m00001", r#"{"name":"M00001","age":31}"#)?;                     // ()
+db.put("users:m00001", r#"{"name":"M00001","age":32}"#)?;                     // ()  (replaced)
+db.query("PUT users:a02 ?", &[Value::Json(r#"{"name":"A02"}"#)])?;           // [{"id":"a02"}]
 db.put("notes:raw", "not json")?;                                             // ()
 db.put("notes:bin", b"\x00\x01".as_slice())?;                                 // ()
 db.get("notes:raw")?;                                                         // Some({"id":"raw","value":"6e6f74206a736f6e"})
 db.get("notes:bin")?;                                                         // Some({"id":"bin","value":"0001"})
 db.get_as::<(String, Vec<u8>)>("notes:bin")?;                                 // Some(("bin", [0, 1]))
-db.put("morgan", "{}")
+db.put("m00001", "{}")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "malformed record key (expected collection:id)", pos: 4 })
 ```
 
@@ -329,19 +329,19 @@ Starts a transaction and returns a [Transaction](#transaction): a write transact
 
 `begin` with the transaction's label and principal set: the [permissions](../../permissions.md)
 of the label apply to every statement in it, and its row-level policies read the principal (the
-address of the acting user's record, `"users:ana"`) as `@principal`. Both apply to that
+address of the acting user's record, `"users:a02"`) as `@principal`. Both apply to that
 transaction only; `None` keeps the handle's own, and `Some("")` clears it for the transaction.
 The values are passed as they are, so a `'` in them needs no escaping.
 
 ```rust
 db.execute("GRANT SELECT ON users TO app WHERE id = @principal.id;", &[])?;   // ()
-let tx = db.begin_as(false, Some("app"), Some("users:ana"))?;
-tx.query("SELECT name FROM users", &[])?;                                    // [{"name":"Ana"}]
-tx.get("users:morgan")?;                                                     // None: the policy hides it
+let tx = db.begin_as(false, Some("app"), Some("users:a02"))?;
+tx.query("SELECT name FROM users", &[])?;                                    // [{"name":"A02"}]
+tx.get("users:m00001")?;                                                     // None: the policy hides it
 tx.query("SELECT total FROM bills", &[])
 // Err(Error { status: -17, name: "DB_ERR_DENIED", message: "label 'app' may not select from bills", pos: 0 })
-tx.set_principal("users:morgan")?;                                           // ()
-tx.query("SELECT name FROM users", &[])?;                                    // [{"name":"Morgan"}]
+tx.set_principal("users:m00001")?;                                           // ()
+tx.query("SELECT name FROM users", &[])?;                                    // [{"name":"M00001"}]
 tx.set_label("")?;                                                           // ()  no label: the system principal
 tx.query("SELECT COUNT(*) AS n FROM users", &[])?;                           // [{"n":3}]
 tx.commit()?;                                                                // ()
@@ -358,9 +358,9 @@ can:
 
 ```rust
 let h = Database::open(":memory:")?;
-h.execute(r#"GRANT SELECT ON users TO app; PUT users:ana {"name":"Ana"};"#, &[])?;   // ()
+h.execute(r#"GRANT SELECT ON users TO app; PUT users:a02 {"name":"A02"};"#, &[])?;   // ()
 h.set_label("app")?;                                                               // ()
-h.query("SELECT name FROM users", &[])?;                                           // [{"name":"Ana"}]
+h.query("SELECT name FROM users", &[])?;                                           // [{"name":"A02"}]
 h.execute("CREATE COLLECTION z;", &[])
 // Err(Error { status: -17, name: "DB_ERR_DENIED", message: "CREATE COLLECTION requires the system principal (label 'app' is set)", pos: 0 })
 h.execute("SET LABEL NONE;", &[])
@@ -567,11 +567,11 @@ tx.query_as::<i64>("SELECT COUNT(*) FROM events", &[])?;        // [1000]: the t
 
 ```rust
 let tx = db.begin(true)?;
-tx.execute(r#"PUT users:cy {"name":"Cy"};"#, &[])?;             // ()
+tx.execute(r#"PUT users:c1 {"name":"C1"};"#, &[])?;             // ()
 tx.query("SELECT COUNT(*) AS n FROM users", &[])?;              // [{"n":4}]  sees its own write
-tx.get("users:cy")?;                                            // Some({"id":"cy","name":"Cy"})
-tx.query_as::<String>("SELECT name FROM users WHERE id = ?", &["cy".into()])?;   // ["Cy"]
-tx.get_as::<User>("users:cy")?;                                 // Some(User { id: "cy", name: "Cy", age: None })
+tx.get("users:c1")?;                                            // Some({"id":"c1","name":"C1"})
+tx.query_as::<String>("SELECT name FROM users WHERE id = ?", &["c1".into()])?;   // ["C1"]
+tx.get_as::<User>("users:c1")?;                                 // Some(User { id: "c1", name: "C1", age: None })
 tx.commit()?;                                                   // ()
 ```
 
@@ -657,16 +657,13 @@ put.execute_many(&[Value::Int(9)], 2)
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "execute_many: the values are not whole rows of `columns` values", pos: -1 })
 ```
 
-A batch on a `Database` commits once, so its records cost what they cost in a transaction
-(2,000 inserts: 2 ms); run it on a `Transaction`'s statement to commit several batches, or a
-batch and other writes, together ([example 5](examples.md#5-bulk-loading-and-consistent-reads)).
+A batch on a `Database` commits once. Prepare on a `Transaction` to commit several
+batches and other writes together ([example 5](examples.md#5-bulk-loading-and-consistent-reads)).
 
 ## Rows
 
 `Statement::rows(params)` begins a run and returns a `Rows`: the rows read one by one where the
-engine holds them. No row is copied and nothing is allocated for one, so a result of any size
-is read in the memory of one row, and faster than it is collected (50,000 rows of five columns:
-16 ms, 25 ms into a `Vec` of structs, 32 ms into a `Vec<Row>`).
+engine holds them. Use this iterator to process one row at a time without collecting a vector of rows.
 
 `rows.next()` moves to the next row and returns `Result<Option<RowRef>>`: `Some(row)`, and
 `None` after the last one, as often as it is asked. The row borrows the `Rows`, and so does
@@ -685,25 +682,25 @@ again then.
 | `to_row()` | `Result<Row>` | the row copied into a [`Row`](#row) |
 
 ```rust
-db.execute(r#"PUT animals:rex {"name":"Rex","kind":"dog","age":7}; PUT animals:tom {"name":"Tom","kind":"cat"}; PUT animals:zoe {"name":"Zoë","kind":"cat","age":3};"#, &[])?;   // ()
+db.execute(r#"PUT animals:r01 {"name":"R01","kind":"dog","age":7}; PUT animals:t01 {"name":"T01","kind":"cat"}; PUT animals:z02 {"name":"Z0ë","kind":"cat","age":3};"#, &[])?;   // ()
 let by_kind = db.prepare("SELECT id, name, age FROM animals WHERE kind = ? ORDER BY id")?;
 let mut rows = by_kind.rows(&["cat".into()])?;
 let mut seen = Vec::new();
 while let Some(row) = rows.next()? {
-    let name: &str = row.text("name")?;          // "Tom", then "Zoë": lent until the next row
+    let name: &str = row.text("name")?;          // "T01", then "Z0ë": lent until the next row
     let age: Option<i64> = row.get(2)?;          // None, then Some(3)
     seen.push(format!("{name} {age:?}"));
 }
-seen;                                            // ["Tom None", "Zoë Some(3)"]
+seen;                                            // ["T01 None", "Z0ë Some(3)"]
 rows.next()?.is_none();                          // true: the end, as often as asked
-by_kind.query_as::<String>(&["dog".into()])?;    // ["rex"]: the statement runs again
+by_kind.query_as::<String>(&["dog".into()])?;    // ["r01"]: the statement runs again
 drop(rows);
 
 let mut rows = by_kind.rows(&["dog".into()])?;
 let row = rows.next()?.unwrap();
 row.get::<i64>("age")?;                          // 7
-row.get::<String>(1)?;                           // "Rex"
-row.text(0)?;                                    // "rex"
+row.get::<String>(1)?;                           // "R01"
+row.text(0)?;                                    // "r01"
 row.text("age")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column age holds 7, not text", pos: -1 })
 row.text("nick")
@@ -713,13 +710,13 @@ row.is_null("nick");                             // true
 row.len();                                       // 3
 row.is_empty();                                  // false
 row.columns();                                   // ["id", "name", "age"]
-row.to_row()?;                                   // {"id":"rex","name":"Rex","age":7}
+row.to_row()?;                                   // {"id":"r01","name":"R01","age":7}
 by_kind.query(&["cat".into()])                   // its rows are not read to their end yet
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "the statement is in use: its rows are being read", pos: -1 })
 rows.next()?.is_none();                          // true
 drop(rows);
 
-let blob = db.prepare("SELECT ? AS b FROM animals WHERE id = 'rex'")?;
+let blob = db.prepare("SELECT ? AS b FROM animals WHERE id = 'r01'")?;
 blob.rows(&[Value::Bytes(&[1, 2])])?.next()?.unwrap().bytes("b")?;   // [1, 2]
 blob.rows(&[Value::Int(1)])?.next()?.unwrap().bytes("b")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column b holds 1, not bytes", pos: -1 })
@@ -729,6 +726,10 @@ A `Rows` of a transaction's statement reads inside the transaction; like the sta
 stays on its thread and cannot outlive what it borrows.
 
 ## Row
+
+`ColumnIndex` is the sealed trait for selecting a column by zero-based position
+(`usize`) or name (`&str`). Use either form with `get`, `is_null` and indexing.
+An explicit projection keeps positions stable across documents.
 
 One row of a result: its values by column name or position, each as what the record holds.
 `query` returns a `Vec<Row>` and `get` an `Option<Row>`. Rows with the same columns share one
@@ -757,18 +758,18 @@ and `{}` and `{:?}` print it as the JSON of one object.
 | `Json(String)` | an object or an array, as JSON text |
 
 ```rust
-db.put("users:eve", r#"{"name":"Eve","age":41,"score":9.5,"tags":["a","b"],"nick":null}"#)?;   // ()
-let rows = db.query("SELECT id, name, age, score, tags, nick FROM users WHERE id = ?", &["eve".into()])?;
-// [{"id":"eve","name":"Eve","age":41,"score":9.5,"tags":["a","b"],"nick":null}]
+db.put("users:e03", r#"{"name":"E03","age":41,"score":9.5,"tags":["a","b"],"nick":null}"#)?;   // ()
+let rows = db.query("SELECT id, name, age, score, tags, nick FROM users WHERE id = ?", &["e03".into()])?;
+// [{"id":"e03","name":"E03","age":41,"score":9.5,"tags":["a","b"],"nick":null}]
 let row = &rows[0];
-row.get::<String>("name")?;             // "Eve"
+row.get::<String>("name")?;             // "E03"
 row.get::<i64>("age")?;                 // 41
 row.get::<u8>(2)?;                      // 41  (by position)
 row.get::<f64>("age")?;                 // 41.0
 row.get::<f64>("score")?;               // 9.5
 row.get::<Option<String>>("nick")?;     // None
 row.get::<Option<String>>("email")?;    // None: the row has no such column
-row.get::<Option<String>>("name")?;     // Some("Eve")
+row.get::<Option<String>>("name")?;     // Some("E03")
 row.get::<Cell>("tags")?;               // Json("[\"a\",\"b\"]")
 row.get::<i64>("score")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column score holds 9.5, not a whole number that fits i64", pos: -1 })
@@ -779,36 +780,36 @@ row.get::<String>("nick")
 row.get::<String>("email")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "the row has no column email (it has: id, name, age, score, tags, nick)", pos: -1 })
 row["age"]                // Int(41)
-row[0]                    // Text("eve")
+row[0]                    // Text("e03")
 row.is_null("nick")       // true
 row.is_null("email")      // true
 row.len()                 // 6
 row.columns()             // ["id", "name", "age", "score", "tags", "nick"]
 row.iter().map(|(name, cell)| format!("{name}: {cell:?}")).collect::<Vec<_>>()
-// ["id: Text(\"eve\")", "name: Text(\"Eve\")", "age: Int(41)", "score: Float(9.5)", "tags: Json(\"[\\\"a\\\",\\\"b\\\"]\")", "nick: Null"]
-row.to_json()             // "{\"id\":\"eve\",\"name\":\"Eve\",\"age\":41,\"score\":9.5,\"tags\":[\"a\",\"b\"],\"nick\":null}"
+// ["id: Text(\"e03\")", "name: Text(\"E03\")", "age: Int(41)", "score: Float(9.5)", "tags: Json(\"[\\\"a\\\",\\\"b\\\"]\")", "nick: Null"]
+row.to_json()             // "{\"id\":\"e03\",\"name\":\"E03\",\"age\":41,\"score\":9.5,\"tags\":[\"a\",\"b\"],\"nick\":null}"
 ```
 
 Selected columns keep the order of the select list; a document's own fields (from `get`, `GET`
 or `*`) come in order of their names, so `SELECT *` gives each record its own columns:
 
 ```rust
-db.execute(r#"PUT pets:1 {"name":"Rex","legs":4}; PUT pets:2 {"name":"Tweety","wings":2};"#, &[])?;   // ()
+db.execute(r#"PUT pets:1 {"name":"R01","legs":4}; PUT pets:2 {"name":"T00002","wings":2};"#, &[])?;   // ()
 let pets = db.query("SELECT * FROM pets ORDER BY id", &[])?;
-// [{"id":"1","legs":4,"name":"Rex"}, {"id":"2","name":"Tweety","wings":2}]
+// [{"id":"1","legs":4,"name":"R01"}, {"id":"2","name":"T00002","wings":2}]
 pets[0].columns()                         // ["id", "legs", "name"]
 pets[1].columns()                         // ["id", "name", "wings"]
 pets[1].get::<Option<i64>>("legs")?;      // None
 db.query_as::<(String, Option<i64>)>("SELECT name, legs FROM pets ORDER BY id", &[])?;
-// [("Rex", Some(4)), ("Tweety", None)]
+// [("R01", Some(4)), ("T00002", None)]
 ```
 
-The `id` column is the record's own id (`"morgan"`, `100`), never the address; `collection` is
+The `id` column is the record's own id (`"m00001"`, `100`), never the address; `collection` is
 a column on request. A `&Cell` converts into a `Value`, so what one row holds binds as a
 parameter of the next statement:
 
 ```rust
-let owner = &pets[0]["name"];                                                    // Text("Rex")
+let owner = &pets[0]["name"];                                                    // Text("R01")
 db.query("SELECT id FROM pets WHERE name = ?", &[owner.into()])?;                // [{"id":"1"}]
 ```
 
@@ -850,7 +851,7 @@ db.get_as::<Bill>("bills:106")?;                 // Some(Bill { id: 106, total: 
 db.query_as::<(i64, u8)>("SELECT id, total FROM bills WHERE id = ?", &[107.into()])?;   // [(107, 70)]
 db.query_as::<Bill>("SELECT id, type FROM bills WHERE id = ?", &[107.into()])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "the row has no column total (it has: id, type)", pos: -1 })
-db.query_as::<Bill>("SELECT * FROM users WHERE id = ?", &["eve".into()])
+db.query_as::<Bill>("SELECT * FROM users WHERE id = ?", &["e03".into()])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column id holds text, not a whole number that fits i64", pos: -1 })
 db.query_as::<(i64, u8)>("SELECT id, total * 10 FROM bills WHERE id = ?", &[107.into()])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column total * 10 holds 700, not a whole number that fits u8", pos: -1 })
@@ -870,8 +871,8 @@ impl FromRow for Person {
         Ok(Person { name: row.get("name")?, age: row.get::<Option<i64>>("age")?.unwrap_or(0) })
     }
 }
-db.query_as::<Person>("SELECT * FROM users WHERE id IN ('dup', 'eve') ORDER BY id", &[])?;
-// [Person { name: "Dup", age: 0 }, Person { name: "Eve", age: 41 }]
+db.query_as::<Person>("SELECT * FROM users WHERE id IN ('dup', 'e03') ORDER BY id", &[])?;
+// [Person { name: "Dup", age: 0 }, Person { name: "E03", age: 41 }]
 ```
 
 A `RowRef` is the row where the engine holds it, with `get`, `is_null`, `len`, `is_empty` and
@@ -927,12 +928,12 @@ reader of your choice.
 first time it appears. In a script, each statement numbers its own placeholders from 1.
 
 ```rust
-db.query("SELECT ? AS a, ? AS b FROM users WHERE id = 'ana'", &["only".into()])?;
+db.query("SELECT ? AS a, ? AS b FROM users WHERE id = 'a02'", &["only".into()])?;
 // [{"a":"only","b":null}]
-db.query("SELECT ? AS a FROM users WHERE id = 'ana'", &["one".into(), "two".into()])
+db.query("SELECT ? AS a FROM users WHERE id = 'a02'", &["one".into(), "two".into()])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "more values bound than the statement has placeholders", pos: -1 })
-db.query("SELECT name FROM users WHERE id = :who", &["ana".into()])?;
-// [{"name":"Ana"}]
+db.query("SELECT name FROM users WHERE id = :who", &["a02".into()])?;
+// [{"name":"A02"}]
 ```
 
 | `Value` | `From` | Bound as |
@@ -942,7 +943,7 @@ db.query("SELECT name FROM users WHERE id = :who", &["ana".into()])?;
 | `Int(i64)` | `i32`, `i64`, `u32` | 64-bit integer; also the id of an `ID INTEGER` record (`WHERE id = ?` with `100.into()`) |
 | `UInt(u64)` | `u64` | unsigned 64-bit integer |
 | `Float(f64)` | `f64` | double; NaN and infinities are `NULL` |
-| `Text(&str)` | `&str`, `&String` | string; also bare ids (`WHERE id = ?` with `"morgan"`), addresses (`LINK ? ->t-> ?` with `"users:morgan"`) and the start of a traversal (`FROM ?->owns`) |
+| `Text(&str)` | `&str`, `&String` | string; also bare ids (`WHERE id = ?` with `"m00001"`), addresses (`LINK ? ->t-> ?` with `"users:m00001"`) and the start of a traversal (`FROM ?->owns`) |
 | `Bytes(&[u8])` | `&[u8]` | bytes; a row holds them as `Cell::Bytes` and prints them as hexadecimal text (`b"ab"` is `"6162"`) |
 | `Json(&str)` | | a JSON document as text: `PUT coll ?`, `INSERT INTO coll (doc) VALUES (?)`, vector arguments to `distance()`; text that does not parse is `DB_ERR_INVALID_ARG` |
 
@@ -950,24 +951,24 @@ db.query("SELECT name FROM users WHERE id = :who", &["ana".into()])?;
 is a value, never SQL text: it cannot name a collection or a field.
 
 ```rust
-db.query("SELECT ? AS n, ? AS b, ? AS t FROM users WHERE id = 'ana'", &[None::<&str>.into(), true.into(), 2.5.into()])?;
+db.query("SELECT ? AS n, ? AS b, ? AS t FROM users WHERE id = 'a02'", &[None::<&str>.into(), true.into(), 2.5.into()])?;
 // [{"n":null,"b":true,"t":2.5}]
-db.query("SELECT ? AS a, ? AS b FROM users WHERE id = 'ana'", &[Value::Float(f64::NAN), Value::Float(1.5)])?;
+db.query("SELECT ? AS a, ? AS b FROM users WHERE id = 'a02'", &[Value::Float(f64::NAN), Value::Float(1.5)])?;
 // [{"a":null,"b":1.5}]
-db.query("SELECT ? AS big, ? AS bytes FROM users WHERE id = 'ana'", &[u64::MAX.into(), Value::Bytes(b"ab")])?;
+db.query("SELECT ? AS big, ? AS bytes FROM users WHERE id = 'a02'", &[u64::MAX.into(), Value::Bytes(b"ab")])?;
 // [{"big":18446744073709551615,"bytes":"6162"}]
 ```
 
 A comparison with `id` is typed by the collection. In an `ID INTEGER` collection `WHERE id = ?`
 finds record 100 with the number `100` and nothing with the text `"100"`; in a UUID or
-`ID STRING` collection the id compares exactly as a string (`"morgan"` matches,
-`"users:morgan"` does not).
+`ID STRING` collection the id compares exactly as a string (`"m00001"` matches,
+`"users:m00001"` does not).
 
 ```rust
 db.query("SELECT total FROM bills WHERE id = ?", &[100.into()])?;               // [{"total":10}]
 db.query("SELECT total FROM bills WHERE id = ?", &["100".into()])?;             // []
-db.query("SELECT name FROM users WHERE id = ?", &["morgan".into()])?;           // [{"name":"Morgan"}]
-db.query("SELECT name FROM users WHERE id = ?", &["users:morgan".into()])?;     // []
+db.query("SELECT name FROM users WHERE id = ?", &["m00001".into()])?;           // [{"name":"M00001"}]
+db.query("SELECT name FROM users WHERE id = ?", &["users:m00001".into()])?;     // []
 ```
 
 SQL text is passed to the engine as a C string: text holding a NUL byte fails with
@@ -977,7 +978,7 @@ length and may hold one.
 ```rust
 db.query("SELECT 1 AS a\0", &[])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "text holds a NUL byte", pos: -1 })
-db.query("SELECT ? AS a FROM users WHERE id = 'ana'", &["a\0b".into()])?;
+db.query("SELECT ? AS a FROM users WHERE id = 'a02'", &["a\0b".into()])?;
 // [{"a":"a\u0000b"}]
 ```
 

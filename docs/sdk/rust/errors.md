@@ -20,15 +20,15 @@ is `Some(Status::Busy)`, `Status::Busy.name()` is `"DB_ERR_BUSY"`). Its `Display
 ```rust
 use edbe::{Database, Status, Value};
 
-db.execute("CREATE COLLECTION countries ID STRING;", &[])?;   // ()
-let e = db.query("INSERT INTO countries (doc) VALUES (?)", &[Value::Json(r#"{"n":1}"#)]).unwrap_err();
+db.execute("CREATE COLLECTION zones ID STRING;", &[])?;   // ()
+let e = db.query("INSERT INTO zones (doc) VALUES (?)", &[Value::Json(r#"{"n":1}"#)]).unwrap_err();
 e.name          // "DB_ERR_INVALID_ARG"
 e.status        // -3
 e.kind()        // Status::InvalidArg
-e.message       // "collection countries has ID STRING: the id must be supplied"
+e.message       // "collection zones has ID STRING: the id must be supplied"
 e.pos           // 0
-e.to_string()   // "DB_ERR_INVALID_ARG: collection countries has ID STRING: the id must be supplied"
-e               // Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "collection countries has ID STRING: the id must be supplied", pos: 0 }
+e.to_string()   // "DB_ERR_INVALID_ARG: collection zones has ID STRING: the id must be supplied"
+e               // Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "collection zones has ID STRING: the id must be supplied", pos: 0 }
 ```
 
 Match on `kind()` (or `name` / `status`), not on the message text; messages are for people.
@@ -71,22 +71,22 @@ is `-1`, since nothing is wrong with the statement. An `Option<T>` takes a `NULL
 column as `None`, so only a value of another kind is an error for it.
 
 ```rust
-db.put("countries:no", r#"{"name":"Norway","population":"5.6 million"}"#)?;                // ()
-db.query_as::<(String, i64)>("SELECT name, population FROM countries", &[])
+db.put("zones:z2", r#"{"name":"Zone-N","population":"5.6 million"}"#)?;                // ()
+db.query_as::<(String, i64)>("SELECT name, population FROM zones", &[])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column population holds text, not a whole number that fits i64", pos: -1 })
-db.query_as::<(String, i64)>("SELECT name, area FROM countries", &[])
+db.query_as::<(String, i64)>("SELECT name, area FROM zones", &[])
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column area holds NULL, not a whole number that fits i64", pos: -1 })
-db.query_as::<(String, Option<i64>)>("SELECT name, area FROM countries", &[])?;            // [("Norway", None)]
-db.query("SELECT name, population FROM countries", &[])?[0].get::<Option<i64>>("population")
+db.query_as::<(String, Option<i64>)>("SELECT name, area FROM zones", &[])?;            // [("Zone-N", None)]
+db.query("SELECT name, population FROM zones", &[])?[0].get::<Option<i64>>("population")
 // Err(Error { status: -3, name: "DB_ERR_INVALID_ARG", message: "column population holds text, not a whole number that fits i64", pos: -1 })
 ```
 
 **Insert-or-ignore** (`INSERT` takes the bare id, not the address):
 
 ```rust
-match db.query("INSERT INTO users (id, doc) VALUES (?, ?)", &["morgan".into(), Value::Json(r#"{"name":"Morgan"}"#)]) {
+match db.query("INSERT INTO users (id, doc) VALUES (?, ?)", &["m00001".into(), Value::Json(r#"{"name":"M00001"}"#)]) {
     Ok(_) => {}
-    Err(e) if e.kind() == Status::Exists => {}   // e.to_string(): "DB_ERR_EXISTS: record users:morgan exists already"
+    Err(e) if e.kind() == Status::Exists => {}   // e.to_string(): "DB_ERR_EXISTS: record users:m00001 exists already"
     Err(e) => return Err(e),
 }
 ```
@@ -105,8 +105,8 @@ fn register(db: &Database, doc: &str) -> edbe::Result<Option<String>> {
     }
 }
 
-register(&db, r#"{"email":"morgan@example.com"}"#)?;   // Some("01a1d6d5-30bb-7000-bc90-abccf447103c")
-register(&db, r#"{"email":"morgan@example.com"}"#)?;   // None
+register(&db, r#"{"email":"m00001@example.invalid"}"#)?;   // Some("01a1d6d5-30bb-7000-bc90-abccf447103c")
+register(&db, r#"{"email":"m00001@example.invalid"}"#)?;   // None
 ```
 
 **A reference as a business rule**: a write that names a missing record, and a delete of a
@@ -141,7 +141,7 @@ fn with_retry<T>(mut f: impl FnMut() -> edbe::Result<T>) -> edbe::Result<T> {
     }
 }
 
-with_retry(|| db.put("users:ana", r#"{"name":"Ana"}"#))?;   // ()
+with_retry(|| db.put("users:a02", r#"{"name":"A02"}"#))?;   // ()
 ```
 
 **Transactions and errors**: a `Transaction` dropped without `commit()` rolls back, so

@@ -10,7 +10,7 @@ that returns rows from a write (`PUT`, `INSERT`, `UPDATE`, `DELETE FROM`) commit
 see the rows.
 
 ```python
-db.put("users:morgan", {"name": "Morgan"})     # None: committed
+db.put("users:m00001", {"name": "M00001"})     # None: committed
 db.insert("events", {"kind": "login"})         # "01a1cbc6-568e-7000-a028-e7db2e5b7fbe": committed
 ```
 
@@ -21,9 +21,9 @@ rolls back when an exception leaves it, which then propagates.
 
 ```python
 with db.begin() as tx:
-    tx.insert("orders", {"user": "morgan", "total": 10})     # "01a1cbc6-568f-7000-81e1-42c2a71f5864"
-    tx.insert("orders", {"user": "morgan", "total": 25})     # "01a1cbc6-568f-7001-91e8-7c15fd8e7109"
-    total = list(tx.query("SELECT SUM(total) AS t FROM orders WHERE user = ?", "morgan"))[0]["t"]
+    tx.insert("orders", {"user": "m00001", "total": 10})     # "01a1cbc6-568f-7000-81e1-42c2a71f5864"
+    tx.insert("orders", {"user": "m00001", "total": 25})     # "01a1cbc6-568f-7001-91e8-7c15fd8e7109"
+    total = list(tx.query("SELECT SUM(total) AS t FROM orders WHERE user = ?", "m00001"))[0]["t"]
 # total == 35
 ```
 
@@ -33,7 +33,7 @@ until the process exits, and `close()` raises `DB_ERR_BUSY` while it is open.
 ```python
 tx = db.begin()            # "write" by default
 try:
-    tx.execute('PUT users:morgan {"name":"Morgan"};')
+    tx.execute('PUT users:m00001 {"name":"M00001"};')
     tx.commit()
 except Exception:
     tx.rollback()
@@ -107,7 +107,7 @@ transaction, clear both. A `Transaction` can also override them for itself, leav
 handle's unchanged.
 
 ```python
-def with_user(user_address, fn):           # the address, e.g. "users:morgan"
+def with_user(user_address, fn):           # the address, e.g. "users:m00001"
     db.set_label("app")
     db.set_principal(user_address)
     try:
@@ -119,7 +119,7 @@ def with_user(user_address, fn):           # the address, e.g. "users:morgan"
 
 with db.begin("read") as tx:
     tx.set_label("app")                    # None
-    tx.set_principal("users:ana")          # None
+    tx.set_principal("users:a02")          # None
 ```
 
 ## Async

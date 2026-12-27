@@ -9,7 +9,7 @@ transaction. A write is durable (per `mode`) when the call returns. A `query` th
 rows from a write (`PUT`, `INSERT`, `UPDATE`, `DELETE FROM`) commits before you see the rows.
 
 ```odin
-edbe.put(db, "users:morgan", `{"name":"Morgan"}`)                          // .OK: committed
+edbe.put(db, "users:m00001", `{"name":"M00001"}`)                          // .OK: committed
 edbe.query(db, "INSERT INTO events (doc) VALUES (?)", edbe.JSON(`{"kind":"login"}`))
 // `[{"id":"01a1d6d3-079e-7000-a3b8-5ba728129861"}]`, .OK: committed
 ```
@@ -28,14 +28,14 @@ add_orders :: proc(db: edbe.DB) -> edbe.Status {
 	edbe.begin(db, .Write, &tx) or_return
 	defer edbe.rollback(&tx) // after commit: tx is nil and this does nothing
 
-	edbe.tx_query(tx, "INSERT INTO orders (doc) VALUES (?)", edbe.JSON(`{"user":"morgan","total":10}`)) or_return
-	edbe.tx_query(tx, "INSERT INTO orders (doc) VALUES (?)", edbe.JSON(`{"user":"morgan","total":25}`)) or_return
+	edbe.tx_query(tx, "INSERT INTO orders (doc) VALUES (?)", edbe.JSON(`{"user":"m00001","total":10}`)) or_return
+	edbe.tx_query(tx, "INSERT INTO orders (doc) VALUES (?)", edbe.JSON(`{"user":"m00001","total":25}`)) or_return
 
 	return edbe.commit(&tx)
 }
 
 add_orders(db)                                                                 // .OK
-edbe.query(db, "SELECT SUM(total) AS t FROM orders WHERE user = ?", "morgan")  // `[{"t":35}]`, .OK
+edbe.query(db, "SELECT SUM(total) AS t FROM orders WHERE user = ?", "m00001")  // `[{"t":35}]`, .OK
 ```
 
 `commit` and `rollback` end the transaction whatever they return and set `tx` to `nil`, so the
@@ -62,23 +62,23 @@ Order :: struct {
 
 tx: edbe.Tx
 edbe.begin(db, .Write, &tx)                                                    // .OK
-edbe.tx_query(tx, `INSERT INTO orders (doc) VALUES ({"user":"morgan","total":5});`)
+edbe.tx_query(tx, `INSERT INTO orders (doc) VALUES ({"user":"m00001","total":5});`)
 // `[{"id":"01a1d6d3-079f-7000-85fd-cffb71fb358f"}]`, .OK
-edbe.tx_query(tx, "SELECT SUM(total) AS t FROM orders WHERE user = ?", "morgan")   // `[{"t":40}]`, .OK: its own write
-edbe.tx_query_as(tx, int, "SELECT SUM(total) FROM orders WHERE user = ?", "morgan")   // [40], .OK: the same as a value
+edbe.tx_query(tx, "SELECT SUM(total) AS t FROM orders WHERE user = ?", "m00001")   // `[{"t":40}]`, .OK: its own write
+edbe.tx_query_as(tx, int, "SELECT SUM(total) FROM orders WHERE user = ?", "m00001")   // [40], .OK: the same as a value
 edbe.tx_query_as(tx, Order, "SELECT * FROM orders WHERE total < ?", 10, allocator = context.temp_allocator)
-// [Order{id = "01a1d6d3-079f-7000-85fd-cffb71fb358f", user = "morgan", total = 5}], .OK
+// [Order{id = "01a1d6d3-079f-7000-85fd-cffb71fb358f", user = "m00001", total = 5}], .OK
 edbe.tx_query_as(tx, int, "SELECT user FROM orders WHERE total < ?", 10)
-// nil, .ERR_INVALID_ARG; edbe.tx_errmsg(tx): `column 0 (user) holds the text "morgan", not a whole number that fits int`
-edbe.tx_query(tx, `INSERT INTO users (id, doc) VALUES ('morgan', {});`)
-// "", .ERR_EXISTS; edbe.tx_errmsg(tx): "record users:morgan exists already"
+// nil, .ERR_INVALID_ARG; edbe.tx_errmsg(tx): `column 0 (user) holds the text "m00001", not a whole number that fits int`
+edbe.tx_query(tx, `INSERT INTO users (id, doc) VALUES ('m00001', {});`)
+// "", .ERR_EXISTS; edbe.tx_errmsg(tx): "record users:m00001 exists already"
 edbe.tx_query(tx, "SELECT COUNT(*) AS n FROM orders")                          // `[{"n":3}]`, .OK: still open
 edbe.commit(&tx)                                                               // .OK
 
 edbe.begin(db, .Write, &tx)                                                    // .OK
-edbe.tx_query(tx, `PUT users:ana {"name":"Ana"};`)                             // `[{"id":"ana"}]`, .OK
+edbe.tx_query(tx, `PUT users:a02 {"name":"A02"};`)                             // `[{"id":"a02"}]`, .OK
 edbe.rollback(&tx)                                                             // .OK
-edbe.get(db, "users:ana")                                                      // "", .OK
+edbe.get(db, "users:a02")                                                      // "", .OK
 edbe.rollback(&tx)                                                             // .ERR_TX_STATE
 edbe.tx_errmsg(tx)                                                             // "the transaction has ended: commit or rollback set it to nil"
 ```
@@ -114,7 +114,7 @@ edbe.begin(db, .Read, &r)                                   // .OK
 edbe.tx_query(r, "SELECT COUNT(*) AS n FROM orders")        // `[{"n":3}]`, .OK
 
 // meanwhile another handle commits a fourth order
-edbe.query(other, `INSERT INTO orders (doc) VALUES ({"user":"ana","total":1});`)
+edbe.query(other, `INSERT INTO orders (doc) VALUES ({"user":"a02","total":1});`)
 // `[{"id":"01a1d6d3-0931-7000-afcd-60fbb98c2110"}]`, .OK
 
 edbe.tx_query(r, "SELECT COUNT(*) AS n FROM orders")        // `[{"n":3}]`, .OK: the same snapshot
@@ -161,10 +161,10 @@ handler: one transaction per request, under the user's label and principal.
 edbe.execute(db, "GRANT SELECT ON orders TO app WHERE user = @principal.id;")   // .OK
 
 r: edbe.Tx
-edbe.begin_as(db, .Read, "app", "users:ana", &r)                // .OK
-edbe.tx_query(r, "SELECT user, total FROM orders")              // `[{"user":"ana","total":1}]`, .OK
+edbe.begin_as(db, .Read, "app", "users:a02", &r)                // .OK
+edbe.tx_query(r, "SELECT user, total FROM orders")              // `[{"user":"a02","total":1}]`, .OK
 edbe.tx_query_as(r, Order, "SELECT user, total FROM orders", allocator = context.temp_allocator)
-// [Order{id = "", user = "ana", total = 1}], .OK
+// [Order{id = "", user = "a02", total = 1}], .OK
 edbe.rollback(&r)                                               // .OK
 edbe.query(db, "SELECT COUNT(*) AS n FROM orders")              // `[{"n":4}]`, .OK: the handle has no label
 ```
@@ -176,9 +176,9 @@ with `nil`:
 
 ```odin
 edbe.set_label(db, "app")                                // .OK
-edbe.set_principal(db, "users:morgan")                   // .OK
+edbe.set_principal(db, "users:m00001")                   // .OK
 edbe.query(db, "SELECT user, total FROM orders")
-// `[{"user":"morgan","total":10},{"user":"morgan","total":25},{"user":"morgan","total":5}]`, .OK
+// `[{"user":"m00001","total":10},{"user":"m00001","total":25},{"user":"m00001","total":5}]`, .OK
 edbe.set_label(db, nil)                                  // .OK
 edbe.set_principal(db, nil)                              // .OK
 edbe.query(db, "SELECT COUNT(*) AS n FROM orders")       // `[{"n":4}]`, .OK

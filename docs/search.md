@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 edbe searches in three ways, each with its own index and query function. All three combine
 with ordinary filters, joins and permissions in the same `SELECT`.
 
@@ -82,22 +84,22 @@ db.query(
 
 ## Similarity search
 
-A trigram index finds strings that look alike, so `Katharine` finds `Katherine`.
+A trigram index finds strings that look alike, so `K1T21R3N4` finds `K1T24R3N4`.
 
 ```sql
-PUT people:1 {"name":"Katherine"};                -- {"id":"1"}
-PUT people:2 {"name":"Catherine"};                -- {"id":"2"}
-PUT people:3 {"name":"Kevin"};                    -- {"id":"3"}
+PUT people:1 {"name":"K1T24R3N4"};                -- {"id":"1"}
+PUT people:2 {"name":"C1T24R3N4"};                -- {"id":"2"}
+PUT people:3 {"name":"K4V3N"};                    -- {"id":"3"}
 
 CREATE TEXT INDEX people_name_sim ON people(name) TRIGRAM;
 -- (no rows)
 
-SELECT name, similar(name, 'Katharine') AS score FROM people ORDER BY score DESC LIMIT 2;
--- {"name":"Katherine","score":0.5384615384615384}
--- {"name":"Catherine","score":0.25}
+SELECT name, similar(name, 'K1T21R3N4') AS score FROM people ORDER BY score DESC LIMIT 2;
+-- {"name":"K1T24R3N4","score":0.5384615384615384}
+-- {"name":"C1T24R3N4","score":0.25}
 
-SELECT name FROM people WHERE similar(name, 'Katharine') > 0.3;
--- {"name":"Katherine"}
+SELECT name FROM people WHERE similar(name, 'K1T21R3N4') > 0.3;
+-- {"name":"K1T24R3N4"}
 ```
 
 `similar()` returns a score from 0 (nothing in common) to 1 (identical). A trigram index covers

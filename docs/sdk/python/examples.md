@@ -17,11 +17,11 @@ db.execute("""
   CREATE INDEX idx_task_status ON tasks(status, due);
 """)                                                                            # None
 
-db.put("users:morgan", {"name": "Morgan", "email": "morgan@example.com"})     # None
+db.put("users:m00001", {"name": "M00001", "email": "m00001@example.invalid"})     # None
 
 # The owner field refers to a user, so it stores the bare id.
-t1 = db.insert("tasks", {"title": "Write docs", "status": "open", "due": "2026-11-10", "owner": "morgan"})
-t2 = db.insert("tasks", {"title": "Ship", "status": "open", "due": "2026-11-12", "owner": "morgan"})
+t1 = db.insert("tasks", {"title": "Write docs", "status": "open", "due": "2026-11-10", "owner": "m00001"})
+t2 = db.insert("tasks", {"title": "Ship", "status": "open", "due": "2026-11-12", "owner": "m00001"})
 # t1 == 1, t2 == 2  (ints: the collection is ID INTEGER)
 
 list(db.query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", "open"))
@@ -29,14 +29,14 @@ list(db.query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", "open
 
 db.execute("UPDATE tasks SET status = 'done', done_at = ? WHERE id = ?", "2026-11-09", t1)   # None
 db.get(f"tasks:{t1}")
-# {"done_at": "2026-11-09", "due": "2026-11-10", "owner": "morgan", "status": "done", "title": "Write docs"}
+# {"done_at": "2026-11-09", "due": "2026-11-10", "owner": "m00001", "status": "done", "title": "Write docs"}
 
 list(db.query("SELECT t.title, u.name FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?", t1))
-# [{"t.title": "Write docs", "u.name": "Morgan"}]
+# [{"t.title": "Write docs", "u.name": "M00001"}]
 
 db.execute("UPDATE tasks SET done_at = NULL WHERE id = ?", t1)    # None  (removes the field)
 db.get(f"tasks:{t1}")
-# {"due": "2026-11-10", "owner": "morgan", "status": "done", "title": "Write docs"}
+# {"due": "2026-11-10", "owner": "m00001", "status": "done", "title": "Write docs"}
 db.delete(f"tasks:{t2}")                                           # None
 list(db.query("SELECT COUNT(*) AS n FROM tasks"))
 # [{"n": 1}]
@@ -50,34 +50,34 @@ another record's id is read with a join. Both are shown.
 
 ```python
 db = Database(":memory:")
-db.put("users:morgan", {"name": "Morgan"})                                 # None
-db.put("users:ana", {"name": "Ana"})                                       # None
-acme = db.insert("companies", {"name": "Acme"})                            # "01a1cbc9-a49d-7000-a7b1-a19e57a4a2eb"
-docs = db.insert("projects", {"name": "Docs", "company": acme})            # "01a1cbc9-a49d-7001-bc9a-b6bb487b58d8"
+db.put("users:m00001", {"name": "M00001"})                                 # None
+db.put("users:a02", {"name": "A02"})                                       # None
+org1 = db.insert("companies", {"name": "Org1"})                            # "01a1cbc9-a49d-7000-a7b1-a19e57a4a2eb"
+docs = db.insert("projects", {"name": "Docs", "company": org1})            # "01a1cbc9-a49d-7001-bc9a-b6bb487b58d8"
 
 # insert returned bare ids; edges connect addresses, so prefix the collection.
-db.execute("LINK users:morgan ->works_at-> ?", f"companies:{acme}")        # None
-db.execute("LINK users:ana ->works_at-> ?", f"companies:{acme}")           # None
-db.execute("LINK users:morgan ->friend-> users:ana")                       # None
-db.execute("LINK ? ->member-> users:ana", f"projects:{docs}")              # None
+db.execute("LINK users:m00001 ->works_at-> ?", f"companies:{org1}")        # None
+db.execute("LINK users:a02 ->works_at-> ?", f"companies:{org1}")           # None
+db.execute("LINK users:m00001 ->friend-> users:a02")                       # None
+db.execute("LINK ? ->member-> users:a02", f"projects:{docs}")              # None
 
-# who works at Acme: a reverse traversal from an address built at runtime
-list(db.query("SELECT name FROM ?<-works_at ORDER BY name", f"companies:{acme}"))
-# [{"name": "Ana"}, {"name": "Morgan"}]
+# who works at Org1: a reverse traversal from an address built at runtime
+list(db.query("SELECT name FROM ?<-works_at ORDER BY name", f"companies:{org1}"))
+# [{"name": "A02"}, {"name": "M00001"}]
 
-list(db.query("SELECT name FROM users:morgan->friend->works_at"))            # two hops
-# [{"name": "Acme"}]
+list(db.query("SELECT name FROM users:m00001->friend->works_at"))            # two hops
+# [{"name": "Org1"}]
 
 # the company field holds the bare id, which is what c.id carries
-list(db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'"))
+list(db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'"))
 # [{"p.name": "Docs"}]
 
-list(db.query("SELECT COUNT(*) AS n FROM users:morgan->*"))                   # any edge type
+list(db.query("SELECT COUNT(*) AS n FROM users:m00001->*"))                   # any edge type
 # [{"n": 2}]
 
-db.delete("users:ana")                                                     # None; removes her edges too
-list(db.query(f"SELECT name FROM 'companies:{acme}'<-works_at"))
-# [{"name": "Morgan"}]
+db.delete("users:a02")                                                     # None; removes her edges too
+list(db.query(f"SELECT name FROM 'companies:{org1}'<-works_at"))
+# [{"name": "M00001"}]
 list(db.query(f"SELECT COUNT(*) AS n FROM 'projects:{docs}'->member"))
 # [{"n": 0}]
 ```
@@ -99,10 +99,10 @@ list(db.query("""SELECT title FROM notes WHERE match(body, '"local database"') A
 # [{"title": "Backups"}]
 
 db.execute("CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;")             # None
-db.insert("people", {"name": "Jon Smith"})
-db.insert("people", {"name": "Joan Smyth"})
-list(db.query("SELECT name, similar(name, 'jon smith') AS s FROM people WHERE similar(name, 'jon smith') > 0.3 ORDER BY s DESC"))
-# [{"name": "Jon Smith", "s": 1}, {"name": "Joan Smyth", "s": 0.35294117647058826}]
+db.insert("people", {"name": "J01 S2345"})
+db.insert("people", {"name": "J0A1 S2Y45"})
+list(db.query("SELECT name, similar(name, 'j01 s2345') AS s FROM people WHERE similar(name, 'j01 s2345') > 0.3 ORDER BY s DESC"))
+# [{"name": "J01 S2345", "s": 1}, {"name": "J0A1 S2Y45", "s": 0.35294117647058826}]
 
 db.execute("CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;")   # None
 db.insert("docs", {"title": "a", "embedding": [1, 0, 0]})
@@ -133,9 +133,9 @@ db.execute("""
 """)                                                                # None
 # org and owner refer to records in fixed collections, so they store bare ids; the policy
 # compares owner with @principal.id, the bare id of the principal's address.
-db.put("orgs:acme", {"name": "Acme"})                           # None
-db.put("members:morgan", {"name": "Morgan", "org": "acme"})         # None
-db.put("members:zed", {"name": "Zed", "org": "other"})          # None
+db.put("orgs:org1", {"name": "Org1"})                           # None
+db.put("members:m00001", {"name": "M00001", "org": "org1"})         # None
+db.put("members:z01", {"name": "Z01", "org": "other"})          # None
 
 # Per request: act as a member, identified by the address of the members record.
 def as_member(member_address, fn):
@@ -147,29 +147,29 @@ def as_member(member_address, fn):
         db.set_label(None)
         db.set_principal(None)
 
-doc_id = as_member("members:morgan", lambda: db.insert("docs", {"org": "acme", "owner": "morgan", "title": "Plan"}))
+doc_id = as_member("members:m00001", lambda: db.insert("docs", {"org": "org1", "owner": "m00001", "title": "Plan"}))
 # doc_id == "01a1cbc9-a4a3-7000-a695-83776f86b0d4"
 
-as_member("members:morgan", lambda: list(db.query("SELECT name FROM members")))
-# [{"name": "Morgan"}]            Zed is in another org; the policy hides him
+as_member("members:m00001", lambda: list(db.query("SELECT name FROM members")))
+# [{"name": "M00001"}]            Z01 is in another org; the policy hides him
 
-as_member("members:morgan", lambda: list(db.query("SELECT * FROM members")))
-# [{"id": "morgan", "name": "Morgan"}]      org is not granted, so * leaves it out
+as_member("members:m00001", lambda: list(db.query("SELECT * FROM members")))
+# [{"id": "m00001", "name": "M00001"}]      org is not granted, so * leaves it out
 
-as_member("members:morgan", lambda: list(db.query("SELECT title, owner FROM docs WHERE id = ?", doc_id)))
-# [{"title": "Plan", "owner": "morgan"}]
+as_member("members:m00001", lambda: list(db.query("SELECT title, owner FROM docs WHERE id = ?", doc_id)))
+# [{"title": "Plan", "owner": "m00001"}]
 
-as_member("members:zed", lambda: list(db.query("SELECT title FROM docs")))
-# []                            nothing from Acme is visible to Zed
+as_member("members:z01", lambda: list(db.query("SELECT title FROM docs")))
+# []                            nothing from Org1 is visible to Z01
 
 try:
-    as_member("members:zed", lambda: db.insert("docs", {"org": "acme", "owner": "zed", "title": "Spoof"}))
+    as_member("members:z01", lambda: db.insert("docs", {"org": "org1", "owner": "z01", "title": "Spoof"}))
 except EdbeError as e:
     e.name    # "DB_ERR_DENIED"
     str(e)    # "DB_ERR_DENIED: row-level policy denies insert into docs"
 
-as_member("members:morgan", lambda: db.execute("UPDATE docs SET title = 'Plan 2' WHERE id = ?", doc_id))   # None
-as_member("members:morgan", lambda: db.execute("UPDATE docs SET org = 'x' WHERE id = ?", doc_id))
+as_member("members:m00001", lambda: db.execute("UPDATE docs SET title = 'Plan 2' WHERE id = ?", doc_id))   # None
+as_member("members:m00001", lambda: db.execute("UPDATE docs SET org = 'x' WHERE id = ?", doc_id))
 # raises EdbeError: DB_ERR_DENIED: label 'app' may not update field org of docs
 db.close()
 ```
@@ -244,12 +244,12 @@ db.execute("""
     editors REF authors[] ON DELETE REMOVE
   );
 """)                                                            # None
-ada = db.insert("authors", {"name": "Ada", "team": "core"})     # 1
-bo = db.insert("authors", {"name": "Bo", "team": "docs"})       # 2
-cy = db.insert("authors", {"name": "Cy", "team": "core"})       # 3
-db.insert("posts", {"title": "Pages", "words": 900, "author": ada, "editors": [bo, cy]})   # 1
-db.insert("posts", {"title": "Guides", "words": 400, "author": bo, "editors": [ada]})      # 2
-db.insert("posts", {"title": "Trees", "words": 1500, "author": ada})                       # 3
+a01 = db.insert("authors", {"name": "A01", "team": "core"})     # 1
+b2 = db.insert("authors", {"name": "B2", "team": "docs"})       # 2
+c1 = db.insert("authors", {"name": "C1", "team": "core"})       # 3
+db.insert("posts", {"title": "Pages", "words": 900, "author": a01, "editors": [b2, c1]})   # 1
+db.insert("posts", {"title": "Guides", "words": 400, "author": b2, "editors": [a01]})      # 2
+db.insert("posts", {"title": "Trees", "words": 1500, "author": a01})                       # 3
 
 # A write that names a record that does not exist is refused, and uses up no id.
 try:
@@ -259,13 +259,13 @@ except EdbeError as e:
     str(e)      # "DB_ERR_CONSTRAINT: constraint: posts.author references authors:9, which does not exist"
 
 # Conditions and joins on a reference need no index.
-list(db.query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", ada))
+list(db.query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", a01))
 # [{"id": 1, "title": "Pages"}, {"id": 3, "title": "Trees"}]
 
 list(db.query("SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", "docs"))
-# [{"p.title": "Guides", "a.name": "Bo"}]
+# [{"p.title": "Guides", "a.name": "B2"}]
 
-list(db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", cy))     # posts that name Cy as an editor
+list(db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", c1))     # posts that name C1 as an editor
 # [{"title": "Pages"}]
 
 # Subqueries: a set, a test for "has none", and a value per row.
@@ -273,20 +273,20 @@ list(db.query("SELECT title FROM posts WHERE author IN (SELECT id FROM authors W
 # [{"title": "Pages"}, {"title": "Trees"}]
 
 list(db.query("SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)"))
-# [{"name": "Cy"}]
+# [{"name": "C1"}]
 
 list(db.query("SELECT a.name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name"))
-# [{"a.name": "Ada", "posts": 2}, {"a.name": "Bo", "posts": 1}, {"a.name": "Cy", "posts": 0}]
+# [{"a.name": "A01", "posts": 2}, {"a.name": "B2", "posts": 1}, {"a.name": "C1", "posts": 0}]
 
 # A query as a source: totals per author, joined to the authors, largest first.
 list(db.query("""
   WITH totals AS (SELECT author, SUM(words) AS words, COUNT(*) AS n FROM posts GROUP BY author)
   SELECT a.name, t.n, t.words FROM authors a JOIN totals t ON t.author = a.id
   ORDER BY t.words DESC"""))
-# [{"a.name": "Ada", "t.n": 2, "t.words": 2400}, {"a.name": "Bo", "t.n": 1, "t.words": 400}]
+# [{"a.name": "A01", "t.n": 2, "t.words": 2400}, {"a.name": "B2", "t.n": 1, "t.words": 400}]
 
-# ON DELETE: Bo's post goes with Bo, and Bo leaves every editors array.
-db.delete(f"authors:{bo}")                                           # None
+# ON DELETE: B2's post goes with B2, and B2 leaves every editors array.
+db.delete(f"authors:{b2}")                                           # None
 list(db.query("SELECT id, title, editors FROM posts ORDER BY id"))
 # [{"id": 1, "title": "Pages", "editors": [3]}, {"id": 3, "title": "Trees", "editors": None}]
 ```

@@ -13,6 +13,11 @@ the names of `include/edbe.h` without the `db_` prefix, and a few helpers over i
 negative error such as `.ERR_NOT_FOUND` ([errors](errors.md)). Documents go in as JSON text.
 The few C calls with no Odin form are [listed at the end](#c-calls-without-an-odin-form).
 
+`Mode` selects `.Default`, `.Durable`, `.Fast` or `.Custom` at open.
+`Tx_Mode` selects `.Read` or `.Write` at begin. In a [change set](../../c-api.md#change-sets),
+`Change_Kind` distinguishes record events (`.Insert`, `.Update`, `.Delete`) from
+`.Collection` (refresh the whole collection), `.Schema`, `.Grants` and `.Edges`.
+
 Rows come three ways: as values of a type of yours ([`query_as`](#query_asdb-t-sql-args-allocator--contextallocator---t-status):
 a struct filled by column name, or one value a row), column by column, whatever the columns
 are ([`rows`](#rows-of-any-shape-rows-and-tx_rows) for a statement from its text, or a
@@ -22,7 +27,7 @@ as what they are, with no JSON written or parsed. The comments show a typed row 
 `fmt.println` prints it.
 
 A record is addressed by a string of the form `collection:id` (`get`, `put`, `delete`, `GET`,
-`PUT`, `LINK` and traversal starts take one); its id on its own (`"morgan"`, `100`) is what the
+`PUT`, `LINK` and traversal starts take one); its id on its own (`"m00001"`, `100`) is what the
 `id` column carries, what `INSERT` returns, and what `WHERE id = ?` compares against.
 
 ## Opening and closing
@@ -112,26 +117,26 @@ by key, `LINK`) give `` `[]` ``; `PUT` and `INSERT` give one row holding the rec
 On an error the text is `""` and `edbe.errmsg(db)` says why.
 
 ```odin
-edbe.query(db, "SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "Miami")
-// `[{"name":"Morgan","age":31},{"name":"Ana","age":27}]`, .OK
+edbe.query(db, "SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "M-001")
+// `[{"name":"M00001","age":31},{"name":"A02","age":27}]`, .OK
 
 edbe.query(db, `PUT projects {"name":"Docs"};`)
 // `[{"id":"01a1d6d0-5707-7000-ab40-4c7c3de2158c"}]`, .OK
 
-edbe.query(db, "UPDATE users SET age = 32 WHERE id = 'morgan'")
+edbe.query(db, "UPDATE users SET age = 32 WHERE id = 'm00001'")
 // `[{"affected":1}]`, .OK
 
 edbe.query(db, "UPDATE users SET age = 32 WHERE id = 'nobody'")
 // `[{"affected":0}]`, .OK
 
-edbe.query(db, "GET users:morgan;")
-// `[{"id":"morgan","age":32,"city":"Miami","name":"Morgan"}]`, .OK
+edbe.query(db, "GET users:m00001;")
+// `[{"id":"m00001","age":32,"city":"M-001","name":"M00001"}]`, .OK
 
 edbe.query(db, "GET users:nobody;")
 // `[]`, .OK
 
-edbe.query(db, "SELECT id, collection, name FROM users WHERE id = ?", "morgan")
-// `[{"id":"morgan","collection":"users","name":"Morgan"}]`, .OK
+edbe.query(db, "SELECT id, collection, name FROM users WHERE id = ?", "m00001")
+// `[{"id":"m00001","collection":"users","name":"M00001"}]`, .OK
 
 edbe.query(db, "SELECT COUNT(*) AS n FROM users")
 // `[{"n":2}]`, .OK
@@ -139,8 +144,8 @@ edbe.query(db, "SELECT COUNT(*) AS n FROM users")
 edbe.query(db, "SELECT COUNT(*) FROM users")
 // `[{"COUNT(*)":2}]`, .OK
 
-edbe.query(db, "EXPLAIN SELECT name FROM users WHERE city = 'Tampa';")
-// `[{"depth":0,"operator":"Project","detail":"name","est_rows":1},{"depth":1,"operator":"Filter","detail":"city = 'Tampa'","est_rows":1},{"depth":2,"operator":"CollectionScan","detail":"users","est_rows":2}]`, .OK
+edbe.query(db, "EXPLAIN SELECT name FROM users WHERE city = 'T-001';")
+// `[{"depth":0,"operator":"Project","detail":"name","est_rows":1},{"depth":1,"operator":"Filter","detail":"city = 'T-001'","est_rows":1},{"depth":2,"operator":"CollectionScan","detail":"users","est_rows":2}]`, .OK
 ```
 
 The text may hold several statements; the rows are those of the last one. Each statement
@@ -183,24 +188,24 @@ User :: struct {
 	age:  int,
 }
 
-users, st := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ? ORDER BY age DESC", "Miami")
-// [User{id = "morgan", name = "Morgan", city = "Miami", age = 32}, User{id = "ana", name = "Ana", city = "Miami", age = 27}], .OK
+users, st := edbe.query_as(db, User, "SELECT * FROM users WHERE city = ? ORDER BY age DESC", "M-001")
+// [User{id = "m00001", name = "M00001", city = "M-001", age = 32}, User{id = "a02", name = "A02", city = "M-001", age = 27}], .OK
 delete(users)   // the rows and their text: one allocation
 
-edbe.query_as(db, string, "SELECT name FROM users WHERE city = ? ORDER BY name", "Miami")   // one value a row: the first column
-// ["Ana", "Morgan"], .OK
+edbe.query_as(db, string, "SELECT name FROM users WHERE city = ? ORDER BY name", "M-001")   // one value a row: the first column
+// ["A02", "M00001"], .OK
 
 edbe.query_as(db, int, "SELECT COUNT(*) FROM users")
 // [3], .OK
 
-edbe.query_as(db, User, "SELECT id, name FROM users WHERE id = ?", "ana")                    // no city or age column
-// [User{id = "ana", name = "Ana", city = "", age = 0}], .OK
+edbe.query_as(db, User, "SELECT id, name FROM users WHERE id = ?", "a02")                    // no city or age column
+// [User{id = "a02", name = "A02", city = "", age = 0}], .OK
 
 edbe.query_as(db, User, "SELECT * FROM users WHERE city = ?", "Nowhere")
 // nil, .OK
 
-edbe.query_as(db, User, "SELECT id, name AS age FROM users WHERE id = ?", "ana")
-// nil, .ERR_INVALID_ARG; edbe.errmsg(db): `column 1 (age) holds the text "Ana", not a whole number that fits int`
+edbe.query_as(db, User, "SELECT id, name AS age FROM users WHERE id = ?", "a02")
+// nil, .ERR_INVALID_ARG; edbe.errmsg(db): `column 1 (age) holds the text "A02", not a whole number that fits int`
 ```
 
 | `T` | How a row becomes one |
@@ -226,7 +231,7 @@ The rules for a struct:
   `f32` and `f64` only. A bool goes into `bool`, text into `string`, bytes into `[]u8`.
 - A nested object or array goes into a `string` field as its JSON text, which
   `core:encoding/json` reads into a type of yours. An `edbe.JSON` field takes any value as
-  JSON text (`41`, `"Lee"`, `{"city":"Tampa"}`). [Rows and values](#rows-and-values) shows both.
+  JSON text (`41`, `"L01"`, `{"city":"T-001"}`). [Rows and values](#rows-and-values) shows both.
 - The `id` column is a number in an `ID INTEGER` collection (an integer field) and text
   otherwise (a `string` field).
 - A field of any other type (an enum, an array, a nested struct) is left alone while no
@@ -256,8 +261,8 @@ someone typed). `rows_next` moves through the rows; `column_count`, `column_name
 No JSON is written or parsed and nothing is allocated for a row.
 
 ```odin
-edbe.put(db, "pets:1", `{"name":"Rex","age":3,"tags":["a"]}`)       // .OK
-edbe.put(db, "pets:2", `{"name":"Tom","weight":4.5,"chip":null}`)   // .OK
+edbe.put(db, "pets:1", `{"name":"R01","age":3,"tags":["a"]}`)       // .OK
+edbe.put(db, "pets:2", `{"name":"T01","weight":4.5,"chip":null}`)   // .OK
 
 pets, st := edbe.rows(db, "SELECT * FROM pets WHERE id >= ? ORDER BY id", "1")   // a statement, .OK
 for edbe.rows_next(pets) == .ROW {                      // .ROW, .ROW, then .DONE
@@ -271,7 +276,7 @@ for edbe.rows_next(pets) == .ROW {                      // .ROW, .ROW, then .DON
 			f, _ := edbe.column_f64(pets, col)          // 4.5, .OK
 			fmt.print(name, "=", f, "")
 		case .String:
-			s, _ := edbe.column_string(pets, col)       // "1", .OK and "Rex", .OK; then "2", .OK and "Tom", .OK
+			s, _ := edbe.column_string(pets, col)       // "1", .OK and "R01", .OK; then "2", .OK and "T01", .OK
 			fmt.print(name, "=", s, "")
 		case .Null:
 			fmt.print(name, "is null ")
@@ -282,8 +287,8 @@ for edbe.rows_next(pets) == .ROW {                      // .ROW, .ROW, then .DON
 	}
 	fmt.println()
 }
-// id = 1 age = 3 name = Rex tags = ["a"]
-// id = 2 chip is null name = Tom weight = 4.5
+// id = 1 age = 3 name = R01 tags = ["a"]
+// id = 2 chip is null name = T01 weight = 4.5
 edbe.stmt_finalize(pets)                                // .OK
 ```
 
@@ -293,7 +298,7 @@ nothing; its row is the one `query` shows. What `rows` returns is a prepared sta
 (`nil`) and nothing to finalize.
 
 ```odin
-ins, _ := edbe.rows(db, "INSERT INTO pets (id, name) VALUES (?, ?)", "3", "Ivy")   // a statement, .OK
+ins, _ := edbe.rows(db, "INSERT INTO pets (id, name) VALUES (?, ?)", "3", "I02")   // a statement, .OK
 edbe.query(db, "SELECT COUNT(*) AS n FROM pets")    // `[{"n":2}]`, .OK: nothing ran yet
 edbe.rows_next(ins)                                 // .ROW
 edbe.column_name(ins, 0)                            // "id"
@@ -312,12 +317,12 @@ finalized before the transaction ends.
 
 ```odin
 edbe.begin(db, .Read, &tx)                                                                     // .OK
-miami, _ := edbe.tx_rows(tx, "SELECT name, age FROM users WHERE city = ? ORDER BY name", "Miami")   // a statement, .OK
-for edbe.rows_next(miami) == .ROW {                // .ROW, .ROW, then .DONE
-	name, _ := edbe.column_string(miami, 0)        // "Ana", .OK; then "Morgan", .OK
-	age, _ := edbe.column_int(miami, 1)            // 27, .OK; then 32, .OK
+m-001, _ := edbe.tx_rows(tx, "SELECT name, age FROM users WHERE city = ? ORDER BY name", "M-001")   // a statement, .OK
+for edbe.rows_next(m-001) == .ROW {                // .ROW, .ROW, then .DONE
+	name, _ := edbe.column_string(m-001, 0)        // "A02", .OK; then "M00001", .OK
+	age, _ := edbe.column_int(m-001, 1)            // 27, .OK; then 32, .OK
 }
-edbe.stmt_finalize(miami)                          // .OK
+edbe.stmt_finalize(m-001)                          // .OK
 edbe.rollback(&tx)                                 // .OK
 edbe.tx_rows(tx, "SELECT name FROM users")         // nil, .ERR_TX_STATE
 ```
@@ -344,10 +349,10 @@ hides it; `.ERR_DENIED` when a label has no `SELECT` on the collection. A malfor
 is `.ERR_INVALID_ARG`.
 
 ```odin
-edbe.get(db, "users:morgan")    // `{"id":"morgan","age":32,"city":"Miami","name":"Morgan"}`, .OK
+edbe.get(db, "users:m00001")    // `{"id":"m00001","age":32,"city":"M-001","name":"M00001"}`, .OK
 edbe.get(db, "users:nobody")    // "", .OK
 edbe.get(db, "invoices:100")    // `{"id":100,"total":10}`, .OK
-edbe.get(db, "morgan")          // "", .ERR_INVALID_ARG; edbe.errmsg(db): "malformed record key (expected collection:id)"
+edbe.get(db, "m00001")          // "", .ERR_INVALID_ARG; edbe.errmsg(db): "malformed record key (expected collection:id)"
 ```
 
 ### put(db, key, doc) -> Status
@@ -358,10 +363,10 @@ queries show as the hex text of a field `value`. `query(db, "PUT collection:id {
 `` `[{"id":"..."}]` `` for the same write of a document.
 
 ```odin
-edbe.put(db, "users:morgan", `{"name":"Morgan","city":"Miami","age":32}`)    // .OK  (replaced)
+edbe.put(db, "users:m00001", `{"name":"M00001","city":"M-001","age":32}`)    // .OK  (replaced)
 edbe.put(db, "notes:1", "hello")                                             // .OK  (bytes)
 edbe.get(db, "notes:1")                                                      // `{"id":"1","value":"68656c6c6f"}`, .OK
-edbe.put(db, "morgan", `{}`)                                                 // .ERR_INVALID_ARG; edbe.errmsg(db): "malformed record key"
+edbe.put(db, "m00001", `{}`)                                                 // .ERR_INVALID_ARG; edbe.errmsg(db): "malformed record key"
 ```
 
 ### insert(db, collection, doc, allocator = context.allocator) -> (string, Status)
@@ -386,8 +391,8 @@ bare id.
 ```odin
 edbe.query(db, "INSERT INTO invoices (doc) VALUES (?)", edbe.JSON(`{"total":10}`))      // `[{"id":100}]`, .OK
 edbe.query_as(db, int, "INSERT INTO invoices (doc) VALUES (?)", edbe.JSON(`{"total":20}`))   // [101], .OK: the id as a value
-edbe.query(db, "INSERT INTO users (id, doc) VALUES (?, ?)", "bo", edbe.JSON(`{"name":"Bo"}`))
-// `[{"id":"bo"}]`, .OK
+edbe.query(db, "INSERT INTO users (id, doc) VALUES (?, ?)", "b2", edbe.JSON(`{"name":"B2"}`))
+// `[{"id":"b2"}]`, .OK
 ```
 
 INTEGER ids are capped at 2^53 - 1 (9007199254740991); generating the next id past the cap is
@@ -433,7 +438,7 @@ cleared: keep one `Tx` variable per transaction rather than copies of it.
 ```odin
 tx: edbe.Tx
 edbe.begin(db, .Write, &tx)                                   // .OK
-edbe.tx_query(tx, `PUT users:cy {"name":"Cy"};`)              // `[{"id":"cy"}]`, .OK
+edbe.tx_query(tx, `PUT users:c1 {"name":"C1"};`)              // `[{"id":"c1"}]`, .OK
 edbe.tx_query(tx, "SELECT COUNT(*) AS n FROM users")          // `[{"n":5}]`, .OK  sees its own write
 edbe.tx_query_as(tx, int, "SELECT COUNT(*) FROM users")       // [5], .OK
 edbe.commit(&tx)                                              // .OK; tx is nil
@@ -473,11 +478,11 @@ is JSON text ([value types](../../c-api.md#value-types)).
 stmt: edbe.Stmt
 edbe.prepare(db, "SELECT name FROM users WHERE city = ? ORDER BY name", &stmt)   // .OK
 
-city := "Miami"
+city := "M-001"
 v := []edbe.Value{{raw_data(city), uint(len(city)), .String}}
 out: edbe.Slice
 edbe.stmt_run(stmt, raw_data(v), u32(len(v)), &out)   // .OK
-string((cast([^]u8)out.data)[:out.length])            // `[{"name":"Ana"},{"name":"Morgan"}]`
+string((cast([^]u8)out.data)[:out.length])            // `[{"name":"A02"},{"name":"M00001"}]`
 
 city = "Nowhere"
 v[0] = {raw_data(city), uint(len(city)), .String}
@@ -502,10 +507,10 @@ left reset, ready for its next run.
 
 ```odin
 edbe.prepare(db, "SELECT name, age FROM users WHERE city = ? ORDER BY name", &stmt)   // .OK
-edbe.stmt_query_as(stmt, User, "Miami")
-// [User{id = "", name = "Ana", city = "", age = 27}, User{id = "", name = "Morgan", city = "", age = 32}], .OK
+edbe.stmt_query_as(stmt, User, "M-001")
+// [User{id = "", name = "A02", city = "", age = 27}, User{id = "", name = "M00001", city = "", age = 32}], .OK
 edbe.stmt_query_as(stmt, User, "Nowhere")     // nil, .OK
-edbe.stmt_query_as(stmt, string, "Miami")     // ["Ana", "Morgan"], .OK
+edbe.stmt_query_as(stmt, string, "M-001")     // ["A02", "M00001"], .OK
 ```
 
 ### Reading rows column by column
@@ -515,9 +520,9 @@ edbe.stmt_query_as(stmt, string, "Miami")     // ["Ana", "Morgan"], .OK
 is. No JSON is written or parsed and nothing is allocated for a row.
 
 ```odin
-edbe.stmt_bind(stmt, "Miami")                    // .OK
+edbe.stmt_bind(stmt, "M-001")                    // .OK
 for edbe.rows_next(stmt) == .ROW {               // .ROW, .ROW, then .DONE
-	name, _ := edbe.column_string(stmt, 0)       // "Ana", .OK; then "Morgan", .OK
+	name, _ := edbe.column_string(stmt, 0)       // "A02", .OK; then "M00001", .OK
 	age, _ := edbe.column_int(stmt, 1)           // 27, .OK; then 32, .OK
 }
 edbe.stmt_finalize(stmt)                         // .OK
@@ -586,12 +591,12 @@ Placeholders by name:
 ```odin
 edbe.prepare(db, "SELECT name FROM users WHERE city = :city AND age > :age ORDER BY name", &stmt)   // .OK
 edbe.stmt_bind(stmt)                           // .OK
-edbe.stmt_bind_name(stmt, "city", "Miami")     // .OK
+edbe.stmt_bind_name(stmt, "city", "M-001")     // .OK
 edbe.stmt_bind_name(stmt, "age", 30)           // .OK
 edbe.rows_next(stmt)                           // .ROW
-edbe.column_string(stmt, 0)                    // "Morgan", .OK
+edbe.column_string(stmt, 0)                    // "M00001", .OK
 edbe.rows_next(stmt)                           // .DONE
-edbe.stmt_bind_name(stmt, "town", "Miami")     // .ERR_INVALID_ARG
+edbe.stmt_bind_name(stmt, "town", "M-001")     // .ERR_INVALID_ARG
 edbe.stmt_finalize(stmt)                       // .OK
 ```
 
@@ -660,7 +665,7 @@ edbe.query(db, "SELECT id, name FROM tags ORDER BY id")
 // `[{"id":"a","name":"Odin"},{"id":"b","name":"SQL"}]`, .OK: nothing of the failed batch, tags:c neither
 
 edbe.prepare(db, "SELECT name FROM users WHERE city = ? ORDER BY name", &stmt)     // .OK
-edbe.run_many(stmt, `[["Miami"],["Oslo"],["Nowhere"]]`)                            // `[{"name":"Ana"},{"name":"Morgan"}]`, .OK
+edbe.run_many(stmt, `[["M-001"],["O-01"],["Nowhere"]]`)                            // `[{"name":"A02"},{"name":"M00001"}]`, .OK
 edbe.stmt_finalize(stmt)                                                           // .OK
 ```
 
@@ -677,7 +682,7 @@ The extra arguments of `query`, `query_as`, `rows`, their `tx_` forms, `stmt_que
 | `int`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32` | 64-bit integer; also the id of an `ID INTEGER` record (`WHERE id = ?` with `100`) |
 | `u64`, `uint` | 64-bit unsigned integer |
 | `f64`, `f32` | double; NaN and infinities are `NULL` |
-| `string`, `cstring` | text; also bare ids (`WHERE id = ?` with `"morgan"`), addresses (`LINK ? ->t-> ?` with `"users:morgan"`) and the start of a traversal (`FROM ?->owns`); a nil `cstring` is `NULL` |
+| `string`, `cstring` | text; also bare ids (`WHERE id = ?` with `"m00001"`), addresses (`LINK ? ->t-> ?` with `"users:m00001"`) and the start of a traversal (`FROM ?->owns`); a nil `cstring` is `NULL` |
 | `[]u8` | bytes, shown in rows as hex text |
 | `edbe.JSON(text)` | a JSON document or value: `PUT coll ?`, `INSERT INTO coll (doc) VALUES (?)`, vector arguments to `distance()` |
 
@@ -705,15 +710,15 @@ edbe.query(db, "SELECT ? AS a, ? AS b FROM readings", math.nan_f64(), 1.5)   // 
 
 A comparison with `id` is typed by the collection. In an `ID INTEGER` collection `WHERE id = ?`
 finds record 100 with the number `100` (or `u32(100)`) and nothing with the text `"100"`; in a
-UUID or `ID STRING` collection the id compares exactly as a string (`"morgan"` matches,
-`"users:morgan"` does not).
+UUID or `ID STRING` collection the id compares exactly as a string (`"m00001"` matches,
+`"users:m00001"` does not).
 
 ```odin
 edbe.query(db, "SELECT total FROM invoices WHERE id = ?", 100)            // `[{"total":10}]`, .OK
 edbe.query(db, "SELECT total FROM invoices WHERE id = ?", u32(100))       // `[{"total":10}]`, .OK
 edbe.query(db, "SELECT total FROM invoices WHERE id = ?", "100")          // `[]`, .OK
-edbe.query(db, "SELECT name FROM users WHERE id = ?", "morgan")           // `[{"name":"Morgan"}]`, .OK
-edbe.query(db, "SELECT name FROM users WHERE id = ?", "users:morgan")     // `[]`, .OK
+edbe.query(db, "SELECT name FROM users WHERE id = ?", "m00001")           // `[{"name":"M00001"}]`, .OK
+edbe.query(db, "SELECT name FROM users WHERE id = ?", "users:m00001")     // `[]`, .OK
 ```
 
 ## Rows and values
@@ -738,8 +743,8 @@ What a column holds, and the field or read it fits:
 | anything | | `edbe.JSON`: its JSON text | `column_json` |
 
 ```odin
-edbe.put(db, "staff:lee", `{"name":"Lee","age":41,"tags":["admin","ops"],"address":{"city":"Tampa","zip":"33602"}}`)   // .OK
-edbe.put(db, "staff:kim", `{"name":"Kim","age":29.5,"nick":"K"}`)                                                       // .OK
+edbe.put(db, "staff:l01", `{"name":"L01","age":41,"tags":["admin","ops"],"address":{"city":"T-001","zip":"z0002"}}`)   // .OK
+edbe.put(db, "staff:k01", `{"name":"K01","age":29.5,"nick":"K"}`)                                                       // .OK
 
 Staff :: struct {
 	id:      string,
@@ -751,11 +756,11 @@ Staff :: struct {
 }
 
 staff, _ := edbe.query_as(db, Staff, "SELECT * FROM staff ORDER BY name")
-// [Staff{id = "kim", Name = "Kim", years = 29.5, nick = "K", tags = "", address = ""}, Staff{id = "lee", Name = "Lee", years = 41, nick = nil, tags = "[\"admin\",\"ops\"]", address = "{\"city\":\"Tampa\",\"zip\":\"33602\"}"}], .OK
+// [Staff{id = "k01", Name = "K01", years = 29.5, nick = "K", tags = "", address = ""}, Staff{id = "l01", Name = "L01", years = 41, nick = nil, tags = "[\"admin\",\"ops\"]", address = "{\"city\":\"T-001\",\"zip\":\"z0002\"}"}], .OK
 
 Address :: struct { city: string, zip: string }
 address: Address
-json.unmarshal_string(string(staff[1].address), &address)   // nil; address is Address{city = "Tampa", zip = "33602"}
+json.unmarshal_string(string(staff[1].address), &address)   // nil; address is Address{city = "T-001", zip = "z0002"}
 tags: []string
 json.unmarshal_string(staff[1].tags, &tags)                 // nil; tags is ["admin", "ops"]
 delete(staff)
@@ -780,12 +785,12 @@ or `*`) come in order of their names, after `id`. The text is allocated with the
 `allocator` argument (the context allocator by default) and is the caller's.
 
 ```odin
-rows, _ := edbe.query(db, "SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "Miami")
-// `[{"name":"Morgan","age":32},{"name":"Ana","age":27}]`, .OK
+rows, _ := edbe.query(db, "SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "M-001")
+// `[{"name":"M00001","age":32},{"name":"A02","age":27}]`, .OK
 defer delete(rows)
 
 val, err := json.parse_string(rows)   // err is .None
-val.(json.Array)[0].(json.Object)["name"]   // "Morgan"
+val.(json.Array)[0].(json.Object)["name"]   // "M00001"
 
 edbe.query(db, "SELECT COUNT(*) AS n FROM users", allocator = context.temp_allocator)      // `[{"n":5}]`, .OK
 edbe.query_as(db, int, "SELECT COUNT(*) FROM users", allocator = context.temp_allocator)   // [5], .OK
@@ -838,30 +843,30 @@ take a `cstring`; `nil` or `""` clears them.
 edbe.execute(db, "GRANT SELECT ON users TO app WHERE id = @principal.id;")   // .OK
 
 edbe.set_label(db, "app")                         // .OK
-edbe.set_principal(db, "users:ana")               // .OK
+edbe.set_principal(db, "users:a02")               // .OK
 edbe.get_label(db)                                // "app"
-edbe.get_principal(db)                            // "users:ana"
-edbe.query(db, "SELECT name FROM users")          // `[{"name":"Ana"}]`, .OK
-edbe.get(db, "users:morgan")                      // "", .OK: the policy hides it
-edbe.put(db, "users:zed", `{}`)                   // .ERR_DENIED; edbe.errmsg(db): "label 'app' may not insert into users"
+edbe.get_principal(db)                            // "users:a02"
+edbe.query(db, "SELECT name FROM users")          // `[{"name":"A02"}]`, .OK
+edbe.get(db, "users:m00001")                      // "", .OK: the policy hides it
+edbe.put(db, "users:z01", `{}`)                   // .ERR_DENIED; edbe.errmsg(db): "label 'app' may not insert into users"
 edbe.set_label(db, nil)                           // .OK
 edbe.set_principal(db, nil)                       // .OK
 edbe.get_label(db)                                // ""
 edbe.query(db, "SELECT COUNT(*) AS n FROM users") // `[{"n":5}]`, .OK
 
-edbe.begin_as(db, .Read, "app", "users:morgan", &tx)   // .OK
-edbe.tx_query(tx, "SELECT name FROM users")            // `[{"name":"Morgan"}]`, .OK
+edbe.begin_as(db, .Read, "app", "users:m00001", &tx)   // .OK
+edbe.tx_query(tx, "SELECT name FROM users")            // `[{"name":"M00001"}]`, .OK
 edbe.rollback(&tx)                                     // .OK
 
 edbe.begin(db, .Read, &tx)                             // .OK
 edbe.tx_set_label(tx, "app")                           // .OK
-edbe.tx_set_principal(tx, "users:ana")                 // .OK
-edbe.tx_query(tx, "SELECT name FROM users")            // `[{"name":"Ana"}]`, .OK
+edbe.tx_set_principal(tx, "users:a02")                 // .OK
+edbe.tx_query(tx, "SELECT name FROM users")            // `[{"name":"A02"}]`, .OK
 edbe.rollback(&tx)                                     // .OK
 ```
 
 Setting a label is a trusted call of the host: the SQL form (`SET LABEL 'app' PRINCIPAL
-'users:ana';`) is refused under a label, but these calls are not.
+'users:a02';`) is refused under a label, but these calls are not.
 
 ## Interrupting a statement
 
@@ -904,11 +909,11 @@ See [backups and maintenance](../../operations.md).
 
 ```odin
 m, _ := edbe.open(":memory:")                                       // a handle, .OK
-edbe.execute(m, `PUT users:morgan {"name":"Morgan","city":"Miami","age":32};
-	PUT users:ana {"name":"Ana","city":"Miami","age":27}; CREATE INDEX users_city ON users(city);`)   // .OK
+edbe.execute(m, `PUT users:m00001 {"name":"M00001","city":"M-001","age":32};
+	PUT users:a02 {"name":"A02","city":"M-001","age":27}; CREATE INDEX users_city ON users(city);`)   // .OK
 
 edbe.stats_reset(m)
-edbe.query(m, "SELECT name FROM users WHERE city = ? ORDER BY name", "Miami")   // `[{"name":"Ana"},{"name":"Morgan"}]`, .OK
+edbe.query(m, "SELECT name FROM users WHERE city = ? ORDER BY name", "M-001")   // `[{"name":"A02"},{"name":"M00001"}]`, .OK
 edbe.query(m, "SELECT COUNT(*) AS n FROM users WHERE age > 30")                 // `[{"n":1}]`, .OK
 edbe.stats(m)
 // Stats{page_reads = 5, page_writes = 0, collection_scans = 1, index_seeks = 1, queries = 2, query_ns_total = 43971, tx_commits = 0, tx_rollbacks = 0, tx_ns_total = 0, pages_reclaimed = 0, pages_free = 1, file_bytes = 16384, active_readers = 0, oldest_snapshot_tx = 0}, .OK
@@ -923,8 +928,8 @@ edbe.compact(m, "/tmp/copy.edbe")       // .OK
 edbe.compact(m, "/none/copy.edbe")      // .ERR_IO
 copy, _ := edbe.open("/tmp/copy.edbe", .Fast)                 // a handle, .OK
 edbe.query(copy, "SELECT COUNT(*) AS n FROM users")           // `[{"n":2}]`, .OK
-edbe.put(copy, "users:cy", `{"name":"Cy"}`)                   // .OK
-edbe.checkpoint(copy)                   // .OK: users:cy is in /tmp/copy.edbe itself
+edbe.put(copy, "users:c1", `{"name":"C1"}`)                   // .OK
+edbe.checkpoint(copy)                   // .OK: users:c1 is in /tmp/copy.edbe itself
 edbe.checkpoint(m)                      // .OK: nothing to do
 edbe.close(copy)                        // .OK
 edbe.close(m)                           // .OK
@@ -1042,10 +1047,10 @@ on_commit :: proc "c" (ctx: rawptr, txid: u64, changes: edbe.Slice) {
 }
 
 edbe.set_commit_hook(db, on_commit, nil, edbe.CHANGES_DELETED_DOCS)   // .OK
-edbe.put(db, "orders:3", `{"user":"cy"}`)                              // .OK
+edbe.put(db, "orders:3", `{"user":"c1"}`)                              // .OK
 // Insert orders 3
 edbe.delete(db, "orders:3")                                            // .OK
-// Delete orders 3 {"user":"cy"}
+// Delete orders 3 {"user":"c1"}
 edbe.set_commit_hook(db, nil, nil, 0)                                  // .OK
 ```
 

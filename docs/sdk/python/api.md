@@ -8,7 +8,7 @@ from edbe import Database, Transaction, Statement, Result, EdbeError
 
 Everything is in one module. Rows are plain dicts, documents are dicts (or lists). A record
 is addressed by a string of the form `collection:id` (`get`, `put`, `delete`, `set_principal`
-take one); its id on its own (`"morgan"`, `100`) is what the `id` column carries, what `insert`
+take one); its id on its own (`"m00001"`, `100`) is what the `id` column carries, what `insert`
 returns, and what `WHERE id = ?` compares against.
 
 ## Database
@@ -54,8 +54,8 @@ placeholders ([parameters](#parameters)).
 
 ```python
 db.execute("CREATE COLLECTION invoices ID INTEGER;")                   # None
-db.execute('PUT users:morgan {"name":"Morgan"};')                      # None (the {"id"} row is discarded)
-db.execute("UPDATE users SET age = ? WHERE id = ?", 32, "morgan")      # None; id binds the bare id
+db.execute('PUT users:m00001 {"name":"M00001"};')                      # None (the {"id"} row is discarded)
+db.execute("UPDATE users SET age = ? WHERE id = ?", 32, "m00001")      # None; id binds the bare id
 db.execute("BEGIN; DELETE users:old; DELETE users:older; COMMIT;")     # None; a script
 ```
 
@@ -68,26 +68,26 @@ Statements without rows (DDL, `DELETE` by key, `LINK`) give an empty iterator; `
 [Result](#result) streaming from the engine; with arguments the rows are collected first.
 
 ```python
-list(db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "Miami"))
-# [{"name": "Morgan", "age": 31}, {"name": "Ana", "age": 27}]
+list(db.query("SELECT name, age FROM users WHERE city = ? ORDER BY age DESC", "M-001"))
+# [{"name": "M00001", "age": 31}, {"name": "A02", "age": 27}]
 
 list(db.query('PUT projects {"name":"Docs"};'))
 # [{"id": "01a1cbc4-0e4c-7000-bcbf-74faf1d84232"}]
 
-list(db.query("UPDATE users SET age = 32 WHERE id = 'morgan'"))
+list(db.query("UPDATE users SET age = 32 WHERE id = 'm00001'"))
 # [{"affected": 1}]
 
 list(db.query("UPDATE users SET age = 32 WHERE id = 'nobody'"))
 # [{"affected": 0}]
 
-list(db.query("GET users:morgan;"))
-# [{"id": "morgan", "age": 32, "name": "Morgan"}]
+list(db.query("GET users:m00001;"))
+# [{"id": "m00001", "age": 32, "name": "M00001"}]
 
 list(db.query("GET users:nobody;"))
 # []
 
-list(db.query("SELECT id, collection, name FROM users WHERE id = ?", "morgan"))
-# [{"id": "morgan", "collection": "users", "name": "Morgan"}]
+list(db.query("SELECT id, collection, name FROM users WHERE id = ?", "m00001"))
+# [{"id": "m00001", "collection": "users", "name": "M00001"}]
 
 list(db.query("SELECT COUNT(*) AS n FROM users"))
 # [{"n": 2}]
@@ -95,9 +95,9 @@ list(db.query("SELECT COUNT(*) AS n FROM users"))
 list(db.query("SELECT COUNT(*) FROM users"))
 # [{"COUNT(*)": 2}]
 
-list(db.query("EXPLAIN SELECT name FROM users WHERE city = 'Tampa';"))
+list(db.query("EXPLAIN SELECT name FROM users WHERE city = 'T-001';"))
 # [{"depth": 0, "operator": "Project", "detail": "name", "est_rows": 1},
-#  {"depth": 1, "operator": "Filter", "detail": "city = 'Tampa'", "est_rows": 1},
+#  {"depth": 1, "operator": "Filter", "detail": "city = 'T-001'", "est_rows": 1},
 #  {"depth": 2, "operator": "CollectionScan", "detail": "users", "est_rows": 2}]
 ```
 
@@ -109,7 +109,7 @@ it names each column `alias.field` (with the data of example 7):
 
 ```python
 list(db.query("SELECT * FROM posts p JOIN authors a ON a.id = p.author WHERE p.id = 3"))
-# [{"p.id": 3, "p.author": 1, "p.title": "Trees", "p.words": 1500, "a.id": 1, "a.name": "Ada", "a.team": "core"}]
+# [{"p.id": 3, "p.author": 1, "p.title": "Trees", "p.words": 1500, "a.id": 1, "a.name": "A01", "a.team": "core"}]
 ```
 
 The `id` column is the record's own id, typed by the collection: a `str` for UUID and
@@ -130,7 +130,7 @@ or a policy hides it. Unlike a `GET` statement, the dict has no `id` field: it i
 as stored. A malformed address raises `DB_ERR_INVALID_ARG`.
 
 ```python
-db.get("users:morgan")    # {"age": 32, "name": "Morgan"}
+db.get("users:m00001")    # {"age": 32, "name": "M00001"}
 db.get("users:nobody")    # None
 db.get("invoices:100")    # {"total": 10}
 ```
@@ -142,9 +142,9 @@ replacing the record. Returns `None`. `query('PUT collection:id {...}')` returns
 `[{"id": id}]` for the same write.
 
 ```python
-db.put("users:morgan", {"name": "Morgan", "age": 31})     # None
-db.put("users:morgan", '{"name":"Morgan","age":32}')      # None  (replaced)
-list(db.query('PUT users:ana {"name":"Ana"};'))           # [{"id": "ana"}]
+db.put("users:m00001", {"name": "M00001", "age": 31})     # None
+db.put("users:m00001", '{"name":"M00001","age":32}')      # None  (replaced)
+list(db.query('PUT users:a02 {"name":"A02"};'))           # [{"id": "a02"}]
 ```
 
 Text that is not JSON, and `bytes`, are stored as a bytes value, which reads back as
@@ -202,7 +202,7 @@ statement automatically. Call `finalize()` to release it sooner.
 
 ```python
 by_city = db.prepare("SELECT name FROM users WHERE city = ? ORDER BY name")
-by_city.execute("Miami")      # [{"name": "Ana"}, {"name": "Morgan"}]
+by_city.execute("M-001")      # [{"name": "A02"}, {"name": "M00001"}]
 by_city.execute("Nowhere")    # []
 by_city.finalize()            # None
 ```
@@ -222,7 +222,7 @@ when an exception leaves it.
 | --- | --- | --- |
 | `set_label(label)` | `None` | restrict this handle to what `GRANT` gave the label; `None` removes the label (full access) |
 | `get_label()` | `str` or `None` | the current label |
-| `set_principal(address)` | `None` | address (`"users:morgan"`) of the acting end user, visible to row-level policies as `@principal`; `@principal.id` is its bare id (`"morgan"`), `@principal.collection` its collection (`"users"`), and `@principal.field` reads the principal's document |
+| `set_principal(address)` | `None` | address (`"users:m00001"`) of the acting end user, visible to row-level policies as `@principal`; `@principal.id` is its bare id (`"m00001"`), `@principal.collection` its collection (`"users"`), and `@principal.field` reads the principal's document |
 | `get_principal()` | `str` or `None` | the current principal |
 
 Under a label, `get` returns `None` for a record a policy hides, and raises `DB_ERR_DENIED`
@@ -379,7 +379,7 @@ statement prepared on it and a read of a `Result` it returned raise `DB_ERR_TX_S
 
 ```python
 with db.begin() as tx:
-    tx.execute('PUT users:morgan {"name":"Morgan"};')     # None
+    tx.execute('PUT users:m00001 {"name":"M00001"};')     # None
     list(tx.query("SELECT COUNT(*) AS n FROM users"))     # [{"n": 1}]  sees its own write
 # committed here; an exception inside the block rolls back and propagates
 ```
@@ -393,7 +393,7 @@ the error is `DB_ERR_TX_STATE`.
 | Method | Returns | Notes |
 | --- | --- | --- |
 | `bind(index, value)` | the statement | bind the placeholder at a 1-based position (`?` and distinct `:name` placeholders in one count, in order of first appearance); chainable |
-| `bind_name(name, value)` | the statement | bind a `:name` placeholder, named without the colon (`bind_name("city", "Miami")`); chainable |
+| `bind_name(name, value)` | the statement | bind a `:name` placeholder, named without the colon (`bind_name("city", "M-001")`); chainable |
 | `execute(*args)` | list of dicts | reset, bind the arguments in order, run to the end and return every row |
 | `execute_many(rows)` | int | run once for each of the equal-width parameter lists in `rows`, the values given to the engine as the types they are (bytes included, no JSON), and return the count of the records written: one call into the engine, and the fastest way to write many records. On a `Database` the batch is one transaction; see below for a run that fails |
 | `executemany(rows)` | list of dicts | run once for each sequence of arguments in `rows` and return the rows of every run, in order (the ids of a batch of inserts); the batch is one call into the engine and, on a `Database`, one transaction |
@@ -482,7 +482,7 @@ db.execute("BEGIN; PUT x:3 ?; COMMIT;", {"a": 3}) # None
 | `bool` | boolean |
 | `int` | typed parameters accept integers from -2^63 through 2^64 - 1. Larger or smaller values raise `OverflowError`. Bind an `ID INTEGER` key as an integer (`WHERE id = ?` with `100`) |
 | `float` | double; NaN and infinities are `NULL` |
-| `str` | string; also bare ids (`WHERE id = ?` with `"morgan"`; `INSERT INTO users (id, doc) VALUES (?, ?)` with `"morgan"`), addresses (`LINK ? ->t-> ?` with `"users:morgan"`) and the start of a traversal (`FROM ?->owns`, `FROM ?<-owns` with `"users:morgan"`) |
+| `str` | string; also bare ids (`WHERE id = ?` with `"m00001"`; `INSERT INTO users (id, doc) VALUES (?, ?)` with `"m00001"`), addresses (`LINK ? ->t-> ?` with `"users:m00001"`) and the start of a traversal (`FROM ?->owns`, `FROM ?<-owns` with `"users:m00001"`) |
 | `bytes` | bytes; a row shows them as hexadecimal text (`b"ab"` is `"6162"`) |
 | `dict` or `list` | a JSON document: `PUT coll ?`, `INSERT INTO coll (doc) VALUES (?)`, vector arguments to `distance()` |
 
@@ -492,15 +492,15 @@ text: it cannot name a collection or a field. `:name` placeholders are bound wit
 
 A comparison with `id` is typed by the collection. In an `ID INTEGER` collection `WHERE id = ?`
 finds record 100 with the number `100` (or `100.0`) and nothing with the text `"100"`; in a
-UUID or `ID STRING` collection the id compares exactly as a string (`"morgan"` matches,
-`"users:morgan"` and the number `7` do not). A comparison with a value of the other type is
+UUID or `ID STRING` collection the id compares exactly as a string (`"m00001"` matches,
+`"users:m00001"` and the number `7` do not). A comparison with a value of the other type is
 false, so `id != '100'` holds for every record of an `ID INTEGER` collection.
 
 ```python
 list(db.query("SELECT total FROM invoices WHERE id = ?", 100))        # [{"total": 10}]
 list(db.query("SELECT total FROM invoices WHERE id = ?", "100"))      # []
-list(db.query("SELECT name FROM users WHERE id = ?", "morgan"))       # [{"name": "Morgan"}]
-list(db.query("SELECT name FROM users WHERE id = ?", "users:morgan")) # []
+list(db.query("SELECT name FROM users WHERE id = ?", "m00001"))       # [{"name": "M00001"}]
+list(db.query("SELECT name FROM users WHERE id = ?", "users:m00001")) # []
 ```
 
 ## Rows and values
@@ -508,7 +508,7 @@ list(db.query("SELECT name FROM users WHERE id = ?", "users:morgan")) # []
 Rows are the engine's JSON parsed with `json.loads`: integers and floats become `int` and
 `float`, strings stay `str`, nested documents are dicts and lists, `NULL` is `None`. Selected
 columns keep the order of the select list; a document's own fields (from `get`, `GET` or `*`)
-come in order of their names. The `id` column is the record's own id (`"morgan"`, `100`),
+come in order of their names. The `id` column is the record's own id (`"m00001"`, `100`),
 never the address; `collection` is available as a column on request.
 
 ## Usage guidance

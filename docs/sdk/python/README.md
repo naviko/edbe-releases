@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Serve a tenant's notes](best-practices.md)
+
 The Python package uses `ctypes` to load its bundled engine.
 
 | Page | Contents |
@@ -20,10 +22,10 @@ iterator over row dicts, shown wrapped in `list(...)`; `insert` returns the new 
 (a `str`, or an `int` for an `ID INTEGER` collection); `execute`, `put` and `delete` return
 `None`. Generated UUIDs differ on every run.
 
-A record is addressed as `collection:id` (`users:morgan`, `invoices:100`): that is what `get`,
+A record is addressed as `collection:id` (`users:m00001`, `invoices:100`): that is what `get`,
 `put`, `delete`, `GET`, `PUT`, `LINK`, traversal starts and `set_principal` take. The `id`
 column of a query result, and the value `insert` returns, is the record's own id without the
-collection (`"morgan"`, `100`); the `collection` column gives the collection name.
+collection (`"m00001"`, `100`); the `collection` column gives the collection name.
 
 ## Install
 
@@ -70,41 +72,41 @@ from edbe import Database
 db = Database("app.edbe")
 
 # Explicit ids: the address collection:id, created or replaced.
-db.put("users:morgan", {"name": "Morgan", "city": "Miami", "age": 31})    # None
+db.put("users:m00001", {"name": "M00001", "city": "M-001", "age": 31})    # None
 
 # Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 # A reference to a record in a known collection stores the bare id.
-project = db.insert("projects", {"name": "Docs", "owner": "morgan"})
+project = db.insert("projects", {"name": "Docs", "owner": "m00001"})
 # project == "01a1cbc3-7cb4-7000-906e-8379b199c333"
 
 # Queries return row dicts; ? binds the extra arguments in order.
-list(db.query("SELECT name FROM users WHERE city = ?", "Miami"))
-# [{"name": "Morgan"}]
+list(db.query("SELECT name FROM users WHERE city = ?", "M-001"))
+# [{"name": "M00001"}]
 
 # PUT and INSERT statements return the record's id as a row.
-list(db.query('PUT users:ana {"name":"Ana","city":"Miami"};'))
-# [{"id": "ana"}]
+list(db.query('PUT users:a02 {"name":"A02","city":"M-001"};'))
+# [{"id": "a02"}]
 
 # Relations are edges between addresses; a traversal follows them.
-db.execute("LINK users:morgan ->owns-> ?", f"projects:{project}")    # None
-list(db.query("SELECT name FROM users:morgan->owns"))
+db.execute("LINK users:m00001 ->owns-> ?", f"projects:{project}")    # None
+list(db.query("SELECT name FROM users:m00001->owns"))
 # [{"name": "Docs"}]
 
 # get takes the address and returns the stored document itself (no id field): None when absent.
 db.get(f"projects:{project}")
-# {"name": "Docs", "owner": "morgan"}
+# {"name": "Docs", "owner": "m00001"}
 
 # Lookups on id take the bare id, so a reference field joins directly.
-list(db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "morgan"))
+list(db.query("SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001"))
 # [{"p.name": "Docs"}]
 
 # Several writes, one commit: the block commits on success and rolls back on an exception.
 with db.begin() as tx:
-    tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", "morgan")   # None
-    tx.insert("events", {"kind": "birthday", "user": "morgan"})           # "01a1cbc3-7cb6-7000-ae30-ffcec85178e3"
+    tx.execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001")   # None
+    tx.insert("events", {"kind": "birthday", "user": "m00001"})           # "01a1cbc3-7cb6-7000-ae30-ffcec85178e3"
 
-db.get("users:morgan")
-# {"age": 32, "city": "Miami", "name": "Morgan"}
+db.get("users:m00001")
+# {"age": 32, "city": "M-001", "name": "M00001"}
 
 db.close()
 ```
@@ -113,12 +115,12 @@ db.close()
 
 ```python
 db.execute("CREATE COLLECTION invoices ID INTEGER START 100;")   # 100, 101, 102 ...
-db.execute("CREATE COLLECTION countries ID STRING;")             # ids you supply, never generated
+db.execute("CREATE COLLECTION zones ID STRING;")             # ids you supply, never generated
 db.insert("invoices", {"total": 10})       # 100  (an int: the id column is an int too)
 db.get("invoices:100")                     # {"total": 10}
-db.put("countries:fr", {"name": "France"}) # None
-list(db.query("SELECT id, collection FROM countries"))
-# [{"id": "fr", "collection": "countries"}]
+db.put("zones:z1", {"name": "Zone-F"}) # None
+list(db.query("SELECT id, collection FROM zones"))
+# [{"id": "z1", "collection": "zones"}]
 ```
 
 Collections you never declare are created by their first write with UUID ids. INTEGER ids

@@ -19,14 +19,14 @@ db.execute("
   CREATE INDEX idx_task_status ON tasks(status, due);
 ", &[])?;                                                                       // ()
 
-db.put("users:morgan", r#"{"name":"Morgan","email":"morgan@example.com"}"#)?;  // ()
+db.put("users:m00001", r#"{"name":"M00001","email":"m00001@example.invalid"}"#)?;  // ()
 
 // The owner field refers to a user, so it stores the bare id.
 db.query("INSERT INTO tasks (doc) VALUES (?)",
-    &[Value::Json(r#"{"title":"Write docs","status":"open","due":"2026-11-10","owner":"morgan"}"#)])?;
+    &[Value::Json(r#"{"title":"Write docs","status":"open","due":"2026-11-10","owner":"m00001"}"#)])?;
 // [{"id":1}]
 db.query("INSERT INTO tasks (doc) VALUES (?)",
-    &[Value::Json(r#"{"title":"Ship","status":"open","due":"2026-11-12","owner":"morgan"}"#)])?;
+    &[Value::Json(r#"{"title":"Ship","status":"open","due":"2026-11-12","owner":"m00001"}"#)])?;
 // [{"id":2}]
 
 let open = db.query("SELECT id, title FROM tasks WHERE status = ? ORDER BY due", &["open".into()])?;
@@ -44,17 +44,17 @@ db.query_as::<Task>("SELECT * FROM tasks WHERE status = ? ORDER BY due", &["open
 
 db.execute("UPDATE tasks SET status = 'done', done_at = ? WHERE id = ?", &["2026-11-09".into(), 1.into()])?;   // ()
 db.get("tasks:1")?;
-// Some({"id":1,"done_at":"2026-11-09","due":"2026-11-10","owner":"morgan","status":"done","title":"Write docs"})
+// Some({"id":1,"done_at":"2026-11-09","due":"2026-11-10","owner":"m00001","status":"done","title":"Write docs"})
 db.get_as::<Task>("tasks:1")?;
 // Some(Task { id: 1, title: "Write docs", due: "2026-11-10", done_at: Some("2026-11-09") })
 
 // A join's rows as tuples: the columns in order.
 db.query_as::<(String, String)>("SELECT t.title, u.name FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?", &[1.into()])?;
-// [("Write docs", "Morgan")]
+// [("Write docs", "M00001")]
 
 db.execute("UPDATE tasks SET done_at = NULL WHERE id = ?", &[1.into()])?;   // ()  (removes the field)
 db.get("tasks:1")?;
-// Some({"id":1,"due":"2026-11-10","owner":"morgan","status":"done","title":"Write docs"})
+// Some({"id":1,"due":"2026-11-10","owner":"m00001","status":"done","title":"Write docs"})
 db.delete("tasks:2")?;                                                    // ()
 db.query_as::<i64>("SELECT COUNT(*) FROM tasks", &[])?;
 // [1]
@@ -67,35 +67,35 @@ another record's id is read with a join. Both are shown.
 
 ```rust
 let db = Database::open(":memory:")?;
-db.put("users:morgan", r#"{"name":"Morgan"}"#)?;                          // ()
-db.put("users:ana", r#"{"name":"Ana"}"#)?;                                // ()
-db.put("companies:acme", r#"{"name":"Acme"}"#)?;                          // ()
-db.put("projects:docs", r#"{"name":"Docs","company":"acme"}"#)?;          // ()
+db.put("users:m00001", r#"{"name":"M00001"}"#)?;                          // ()
+db.put("users:a02", r#"{"name":"A02"}"#)?;                                // ()
+db.put("companies:org1", r#"{"name":"Org1"}"#)?;                          // ()
+db.put("projects:docs", r#"{"name":"Docs","company":"org1"}"#)?;          // ()
 
 // Edges connect addresses; one built at runtime is bound as a parameter.
-let acme = String::from("companies:acme");
-db.execute("LINK users:morgan ->works_at-> ?", &[(&acme).into()])?;       // ()
-db.execute("LINK users:ana ->works_at-> ?", &[(&acme).into()])?;          // ()
-db.execute("LINK users:morgan ->friend-> users:ana;", &[])?;              // ()
-db.execute("LINK projects:docs ->member-> users:ana;", &[])?;             // ()
+let org1 = String::from("companies:org1");
+db.execute("LINK users:m00001 ->works_at-> ?", &[(&org1).into()])?;       // ()
+db.execute("LINK users:a02 ->works_at-> ?", &[(&org1).into()])?;          // ()
+db.execute("LINK users:m00001 ->friend-> users:a02;", &[])?;              // ()
+db.execute("LINK projects:docs ->member-> users:a02;", &[])?;             // ()
 
-// who works at Acme: a reverse traversal from a bound address
-db.query_as::<String>("SELECT name FROM ?<-works_at ORDER BY name", &[(&acme).into()])?;
-// ["Ana", "Morgan"]
+// who works at Org1: a reverse traversal from a bound address
+db.query_as::<String>("SELECT name FROM ?<-works_at ORDER BY name", &[(&org1).into()])?;
+// ["A02", "M00001"]
 
-db.query("SELECT name FROM users:morgan->friend->works_at", &[])?;        // two hops
-// [{"name":"Acme"}]
+db.query("SELECT name FROM users:m00001->friend->works_at", &[])?;        // two hops
+// [{"name":"Org1"}]
 
 // the company field holds the bare id, which is what c.id carries
-db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'", &[])?;
+db.query("SELECT p.name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'", &[])?;
 // [{"p.name":"Docs"}]
 
-db.query("SELECT COUNT(*) AS n FROM users:morgan->*", &[])?;              // any edge type
+db.query("SELECT COUNT(*) AS n FROM users:m00001->*", &[])?;              // any edge type
 // [{"n":2}]
 
-db.delete("users:ana")?;                                                  // (); removes her edges too
-db.query("SELECT name FROM companies:acme<-works_at", &[])?;
-// [{"name":"Morgan"}]
+db.delete("users:a02")?;                                                  // (); removes her edges too
+db.query("SELECT name FROM companies:org1<-works_at", &[])?;
+// [{"name":"M00001"}]
 db.query("SELECT COUNT(*) AS n FROM projects:docs->member", &[])?;
 // [{"n":0}]
 ```
@@ -120,10 +120,10 @@ db.query(r#"SELECT title FROM notes WHERE match(body, '"local database"') AND an
 // [{"title":"Backups"}]
 
 db.execute(r#"CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;
-  PUT people {"name":"Jon Smith"}; PUT people {"name":"Joan Smyth"};"#, &[])?;     // ()
+  PUT people {"name":"J01 S2345"}; PUT people {"name":"J0A1 S2Y45"};"#, &[])?;     // ()
 db.query("SELECT name, similar(name, ?) AS s FROM people WHERE similar(name, ?) > 0.3 ORDER BY s DESC",
-    &["jon smith".into(), "jon smith".into()])?;
-// [{"name":"Jon Smith","s":1}, {"name":"Joan Smyth","s":0.35294117647058826}]
+    &["j01 s2345".into(), "j01 s2345".into()])?;
+// [{"name":"J01 S2345","s":1}, {"name":"J0A1 S2Y45","s":0.35294117647058826}]
 
 db.execute(r#"CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;
   PUT docs {"title":"a","embedding":[1,0,0]};
@@ -155,9 +155,9 @@ db.execute("
 ", &[])?;                                                                // ()
 // org and owner refer to records in fixed collections, so they store bare ids; the policy
 // compares owner with @principal.id, the bare id of the principal's address.
-db.put("orgs:acme", r#"{"name":"Acme"}"#)?;                              // ()
-db.put("members:morgan", r#"{"name":"Morgan","org":"acme"}"#)?;          // ()
-db.put("members:zed", r#"{"name":"Zed","org":"other"}"#)?;               // ()
+db.put("orgs:org1", r#"{"name":"Org1"}"#)?;                              // ()
+db.put("members:m00001", r#"{"name":"M00001","org":"org1"}"#)?;          // ()
+db.put("members:z01", r#"{"name":"Z01","org":"other"}"#)?;               // ()
 
 // Per request: one transaction acting as a member, identified by the address of the members
 // record.
@@ -168,35 +168,35 @@ fn as_member<T>(db: &Database, member: &str, f: impl FnOnce(&Transaction) -> edb
     Ok(out)
 }
 
-as_member(&db, "members:morgan", |tx| {
-    tx.query("INSERT INTO docs (doc) VALUES (?)", &[Value::Json(r#"{"org":"acme","owner":"morgan","title":"Plan"}"#)])
+as_member(&db, "members:m00001", |tx| {
+    tx.query("INSERT INTO docs (doc) VALUES (?)", &[Value::Json(r#"{"org":"org1","owner":"m00001","title":"Plan"}"#)])
 })?;
 // [{"id":1}]
 
-as_member(&db, "members:morgan", |tx| tx.query_as::<String>("SELECT name FROM members", &[]))?;
-// ["Morgan"]                            Zed is in another org; the policy hides him
+as_member(&db, "members:m00001", |tx| tx.query_as::<String>("SELECT name FROM members", &[]))?;
+// ["M00001"]                            Z01 is in another org; the policy hides him
 
-as_member(&db, "members:morgan", |tx| tx.query("SELECT * FROM members", &[]))?;
-// [{"id":"morgan","name":"Morgan"}]     org is not granted, so * leaves it out
+as_member(&db, "members:m00001", |tx| tx.query("SELECT * FROM members", &[]))?;
+// [{"id":"m00001","name":"M00001"}]     org is not granted, so * leaves it out
 
-as_member(&db, "members:morgan", |tx| tx.query("SELECT title, owner FROM docs WHERE id = ?", &[1.into()]))?;
-// [{"title":"Plan","owner":"morgan"}]
+as_member(&db, "members:m00001", |tx| tx.query("SELECT title, owner FROM docs WHERE id = ?", &[1.into()]))?;
+// [{"title":"Plan","owner":"m00001"}]
 
-as_member(&db, "members:zed", |tx| tx.query("SELECT title FROM docs", &[]))?;
-// []                                    nothing from Acme is visible to Zed
+as_member(&db, "members:z01", |tx| tx.query("SELECT title FROM docs", &[]))?;
+// []                                    nothing from Org1 is visible to Z01
 
-as_member(&db, "members:zed", |tx| {
-    tx.query("INSERT INTO docs (doc) VALUES (?)", &[Value::Json(r#"{"org":"acme","owner":"zed","title":"Spoof"}"#)])
+as_member(&db, "members:z01", |tx| {
+    tx.query("INSERT INTO docs (doc) VALUES (?)", &[Value::Json(r#"{"org":"org1","owner":"z01","title":"Spoof"}"#)])
 })
 // Err(Error { status: -17, name: "DB_ERR_DENIED", message: "row-level policy denies insert into docs", pos: 0 })
 
-as_member(&db, "members:morgan", |tx| tx.query("UPDATE docs SET title = 'Plan 2' WHERE id = ?", &[1.into()]))?;
+as_member(&db, "members:m00001", |tx| tx.query("UPDATE docs SET title = 'Plan 2' WHERE id = ?", &[1.into()]))?;
 // [{"affected":1}]
-as_member(&db, "members:morgan", |tx| tx.query("UPDATE docs SET org = 'x' WHERE id = ?", &[1.into()]))
+as_member(&db, "members:m00001", |tx| tx.query("UPDATE docs SET org = 'x' WHERE id = ?", &[1.into()]))
 // Err(Error { status: -17, name: "DB_ERR_DENIED", message: "label 'app' may not update field org of docs", pos: 0 })
 
 db.get("docs:1")?;                       // the handle itself has no label
-// Some({"id":1,"org":"acme","owner":"morgan","title":"Plan 2"})
+// Some({"id":1,"org":"org1","owner":"m00001","title":"Plan 2"})
 ```
 
 The label and principal last only as long as the transaction, so a server can serve every user
@@ -297,9 +297,9 @@ db.execute("
   );
 ", &[])?;                                                                              // ()
 let insert = |c: &str, doc: &str| db.query(&format!("INSERT INTO {c} (doc) VALUES (?)"), &[Value::Json(doc)]);
-insert("authors", r#"{"name":"Ada","team":"core"}"#)?;                                // [{"id":1}]
-insert("authors", r#"{"name":"Bo","team":"docs"}"#)?;                                 // [{"id":2}]
-insert("authors", r#"{"name":"Cy","team":"core"}"#)?;                                 // [{"id":3}]
+insert("authors", r#"{"name":"A01","team":"core"}"#)?;                                // [{"id":1}]
+insert("authors", r#"{"name":"B2","team":"docs"}"#)?;                                 // [{"id":2}]
+insert("authors", r#"{"name":"C1","team":"core"}"#)?;                                 // [{"id":3}]
 insert("posts", r#"{"title":"Pages","words":900,"author":1,"editors":[2,3]}"#)?;      // [{"id":1}]
 insert("posts", r#"{"title":"Guides","words":400,"author":2,"editors":[1]}"#)?;       // [{"id":2}]
 insert("posts", r#"{"title":"Trees","words":1500,"author":1}"#)?;                     // [{"id":3}]
@@ -313,9 +313,9 @@ db.query("SELECT id, title FROM posts WHERE author = ? ORDER BY id", &[1.into()]
 // [{"id":1,"title":"Pages"}, {"id":3,"title":"Trees"}]
 
 db.query("SELECT p.title, a.name FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", &["docs".into()])?;
-// [{"p.title":"Guides","a.name":"Bo"}]
+// [{"p.title":"Guides","a.name":"B2"}]
 
-db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", &[3.into()])?;          // posts that name Cy as an editor
+db.query("SELECT title FROM posts WHERE any(editors, '=', ?)", &[3.into()])?;          // posts that name C1 as an editor
 // [{"title":"Pages"}]
 
 // Subqueries: a set, a test for "has none", and a value per row.
@@ -323,19 +323,19 @@ db.query("SELECT title FROM posts WHERE author IN (SELECT id FROM authors WHERE 
 // [{"title":"Pages"}, {"title":"Trees"}]
 
 db.query("SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)", &[])?;
-// [{"name":"Cy"}]
+// [{"name":"C1"}]
 
 db.query_as::<(String, u32)>("SELECT a.name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name", &[])?;
-// [("Ada", 2), ("Bo", 1), ("Cy", 0)]
+// [("A01", 2), ("B2", 1), ("C1", 0)]
 
 // A query as a source: totals per author, joined to the authors, largest first.
 db.query("
   WITH totals AS (SELECT author, SUM(words) AS words, COUNT(*) AS n FROM posts GROUP BY author)
   SELECT a.name, t.n, t.words FROM authors a JOIN totals t ON t.author = a.id
   ORDER BY t.words DESC", &[])?;
-// [{"a.name":"Ada","t.n":2,"t.words":2400}, {"a.name":"Bo","t.n":1,"t.words":400}]
+// [{"a.name":"A01","t.n":2,"t.words":2400}, {"a.name":"B2","t.n":1,"t.words":400}]
 
-// ON DELETE: Bo's post goes with Bo, and Bo leaves every editors array. An array is a row's
+// ON DELETE: B2's post goes with B2, and B2 leaves every editors array. An array is a row's
 // JSON text (Cell::Json); a post without editors has NULL there.
 db.delete("authors:2")?;                                                               // ()
 let posts = db.query("SELECT id, title, editors FROM posts ORDER BY id", &[])?;

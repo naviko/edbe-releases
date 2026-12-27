@@ -10,6 +10,7 @@ returns nothing.
 - [Database](#database)
 - [Transaction](#transaction)
 - [Statement](#statement)
+- [Row and Reader](#row-and-reader)
 - [Batches](#batches)
 - [Labels and principals](#labels-and-principals)
 - [Statistics and maintenance](#statistics-and-maintenance)
@@ -51,14 +52,14 @@ returns nothing.
 
 ```cpp
 edbe::Database db("app.edbe");
-db.put("users:ana", R"({"name":"Ana"})");                    // (void)
+db.put("users:a02", R"({"name":"A02"})");                    // (void)
 db.transaction([](edbe::Transaction& tx) {
-    tx.execute(R"(PUT users:bo {"name":"Bo"};)");
+    tx.execute(R"(PUT users:b2 {"name":"B2"};)");
     return tx.query<int64_t>("SELECT COUNT(*) FROM users")[0];
 });                                                           // 2
-db.erase("users:bo");                                         // (void)
-db.erase("users:bo");
-// throws edbe::Error: DB_ERR_NOT_FOUND: no record users:bo
+db.erase("users:b2");                                         // (void)
+db.erase("users:b2");
+// throws edbe::Error: DB_ERR_NOT_FOUND: no record users:b2
 ```
 
 ## Transaction
@@ -96,6 +97,19 @@ is destroyed before the transaction ends.
 | `run_many(params_json)` | `std::string` | a batch from JSON; the rows of every run as the text of one JSON array ([batches](#batches)) |
 | `set_label(label)`, `set_principal(principal)` | `void` | what this statement runs as ([labels](#labels-and-principals)) |
 | `finalize()` | `void` | release it before it is destroyed |
+
+## Row and Reader
+
+- [`Row` members and conversions](../../c-api.md#owned-rows) cover indexing,
+  `get<T>`, `size`, `columns`, `has`, `is_null` and `to_json`. Test `has(name)`
+  to distinguish a missing field from a present null.
+- [`Reader` members and lifetimes](../../c-api.md#forward-only-readers) cover
+  `next`, `close`, `name`, `size`, `value`, `is_null`, `get<T>`, `row`, `as<T>`
+  and `to_json`. A `std::string_view` or `DB_Value` borrows the current row.
+  Copy it before moving the cursor or closing the reader.
+- `all<T>()`, `map(fn)` and `all_json()` call `next()` first. If you have already
+  stepped to a row, consume that row separately. In `map`, return owned values
+  from `fn(Reader&)` or `fn(const Row&)`.
 
 ## Batches
 
@@ -208,18 +222,18 @@ Both are UTF-8 text.
 ```cpp
 edbe::Database db;
 db.execute("CREATE COLLECTION notes ID INTEGER;");                                              // (void)
-db.execute(R"(PUT notes:1 {"owner":"ada","text":"plan"}; PUT notes:2 {"owner":"bo","text":"list"};)");   // (void)
+db.execute(R"(PUT notes:1 {"owner":"a01","text":"plan"}; PUT notes:2 {"owner":"b2","text":"list"};)");   // (void)
 db.execute("GRANT SELECT, INSERT ON notes TO app WHERE owner = @principal.id;");               // (void)
 db.label();                                             // ""
 db.principal();                                         // ""
 
 db.set_label("app");                                    // (void)
-db.set_principal("users:ada");                          // (void)
+db.set_principal("users:a01");                          // (void)
 db.label();                                             // "app"
-db.principal();                                         // "users:ada"
+db.principal();                                         // "users:a01"
 db.query("SELECT id, text FROM notes ORDER BY id");     // [ {"id":1,"text":"plan"} ]
-db.query(R"(PUT notes {"owner":"ada","text":"more"};)");   // [ {"id":3} ]
-db.execute(R"(PUT notes {"owner":"bo","text":"not mine"};)");
+db.query(R"(PUT notes {"owner":"a01","text":"more"};)");   // [ {"id":3} ]
+db.execute(R"(PUT notes {"owner":"b2","text":"not mine"};)");
 // throws edbe::Error: DB_ERR_DENIED: row-level policy denies insert into notes
 db.execute("DELETE notes:1;");
 // throws edbe::Error: DB_ERR_DENIED: label 'app' may not delete from notes
@@ -234,7 +248,7 @@ are:
 
 ```cpp
 edbe::Transaction tx = db.begin(DB_TX_READ);
-tx.set_principal("users:bo");                           // (void)
+tx.set_principal("users:b2");                           // (void)
 tx.query("SELECT id, text FROM notes ORDER BY id");     // [ {"id":2,"text":"list"} ]
 tx.set_label("");                                       // (void): no label, the system
 tx.query("SELECT id, text FROM notes ORDER BY id");
@@ -258,9 +272,9 @@ each request's transaction with `begin_as`, one call for what `begin`, `set_labe
 threads; none sees another's label or principal.
 
 ```cpp
-edbe::Transaction as_bo = db.begin_as("app", "users:bo");
+edbe::Transaction as_bo = db.begin_as("app", "users:b2");
 as_bo.query("SELECT id, text FROM notes ORDER BY id");     // [ {"id":2,"text":"list"} ]
-as_bo.query(R"(PUT notes {"owner":"bo","text":"mine"};)");   // [ {"id":4} ]
+as_bo.query(R"(PUT notes {"owner":"b2","text":"mine"};)");   // [ {"id":4} ]
 as_bo.commit();                                         // (void)
 db.label();                                             // ""
 ```
@@ -270,14 +284,14 @@ transaction and leave the transaction's own as they are:
 
 ```cpp
 db.set_label("app");                                    // (void)
-db.set_principal("users:ada");                          // (void)
+db.set_principal("users:a01");                          // (void)
 edbe::Statement count = db.prepare("SELECT COUNT(*) FROM notes");
-count.get<int64_t>();                                   // 2: ada's notes
+count.get<int64_t>();                                   // 2: a01's notes
 count.set_label("");                                    // (void)
 count.get<int64_t>();                                   // 4: as the system
 count.set_label(nullptr);                               // (void): the handle's label again
-count.set_principal("users:bo");                        // (void)
-count.get<int64_t>();                                   // 2: bo's notes
+count.set_principal("users:b2");                        // (void)
+count.get<int64_t>();                                   // 2: b2's notes
 ```
 
 ## Statistics and maintenance
@@ -364,6 +378,6 @@ modes there is nothing to do.
 
 ```cpp
 edbe::Database fast("app.edbe", DB_MODE_FAST);
-fast.put("users:ana", R"({"name":"Ana"})");                          // (void)
+fast.put("users:a02", R"({"name":"A02"})");                          // (void)
 fast.checkpoint();                                                   // (void)
 ```

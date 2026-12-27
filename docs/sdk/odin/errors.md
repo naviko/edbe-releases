@@ -32,12 +32,12 @@ backed by `i32` with a name for every status of the table below, so it compares,
 
 ```odin
 checked :: proc(db: edbe.DB) -> edbe.Status {
-	edbe.put(db, "users:ada", `{"name":"Ada"}`) or_return
-	edbe.query(db, "INSERT INTO users (id, doc) VALUES ('ada', {})") or_return
+	edbe.put(db, "users:a01", `{"name":"A01"}`) or_return
+	edbe.query(db, "INSERT INTO users (id, doc) VALUES ('a01', {})") or_return
 	return .OK
 }
 
-st := checked(db)   // .ERR_EXISTS; edbe.errmsg(db): "record users:ada exists already"
+st := checked(db)   // .ERR_EXISTS; edbe.errmsg(db): "record users:a01 exists already"
 #partial switch st {
 case .ERR_EXISTS: // taken
 case .ERR_BUSY:   // retry
@@ -80,8 +80,8 @@ rows. The next failure on the handle replaces it, as any failure's message:
 edbe.query(db, "SELECT name FROM users WHERE id = ?", f16(1))   // "", .ERR_INVALID_ARG
 edbe.errmsg(db)   // "argument 1 has type f16, which edbe does not bind (nil, bool, integers, floats, string, cstring, []u8, edbe.JSON)"
 edbe.errpos(db)   // -1
-edbe.query_as(db, int, "SELECT name FROM users WHERE id = ?", "morgan")   // nil, .ERR_INVALID_ARG
-edbe.errmsg(db)   // `column 0 (name) holds the text "Morgan", not a whole number that fits int`
+edbe.query_as(db, int, "SELECT name FROM users WHERE id = ?", "m00001")   // nil, .ERR_INVALID_ARG
+edbe.errmsg(db)   // `column 0 (name) holds the text "M00001", not a whole number that fits int`
 edbe.query(db, "SELECT name FRM users")                         // "", .ERR_SYNTAX
 edbe.errmsg(db)   // "expected from"
 ```
@@ -94,8 +94,8 @@ it exist" needs no error handling.
 **Insert-or-ignore** (`INSERT` takes the bare id, not the address):
 
 ```odin
-_, st := edbe.query(db, "INSERT INTO users (id, doc) VALUES (?, ?)", "morgan", edbe.JSON(`{"name":"Morgan"}`))
-// "", .ERR_EXISTS when users:morgan exists; edbe.errmsg(db): "record users:morgan exists already"
+_, st := edbe.query(db, "INSERT INTO users (id, doc) VALUES (?, ?)", "m00001", edbe.JSON(`{"name":"M00001"}`))
+// "", .ERR_EXISTS when users:m00001 exists; edbe.errmsg(db): "record users:m00001 exists already"
 if st != .OK && st != .ERR_EXISTS {
 	// a real failure
 }
@@ -114,8 +114,8 @@ register :: proc(db: edbe.DB, email: string) -> (id: string, ok: bool) {
 	return ids[0], true   // the row an INSERT returns, read as one value
 }
 
-register(db, "morgan@example.com")    // "01a1d6d3-decd-7000-b451-1bcb217e2ed1", true
-register(db, "morgan@example.com")    // "email already registered", false
+register(db, "m00001@example.invalid")    // "01a1d6d3-decd-7000-b451-1bcb217e2ed1", true
+register(db, "m00001@example.invalid")    // "email already registered", false
 ```
 
 **A reference as a business rule**: a write that names a missing record, and a delete of a

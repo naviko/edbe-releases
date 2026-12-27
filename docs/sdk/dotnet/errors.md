@@ -68,10 +68,10 @@ throw `OperationCanceledException`.
 ```csharp
 try
 {
-    db.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "morgan", new { name = "Morgan" });   // the bare id, not "users:morgan"
+    db.Execute("INSERT INTO users (id, doc) VALUES (?, ?)", "m00001", new { name = "M00001" });   // the bare id, not "users:m00001"
 }
 catch (EdbeException e) when (e.Name == "DB_ERR_EXISTS") { }
-// a second run throws, and is ignored: DB_ERR_EXISTS: record users:morgan exists already
+// a second run throws, and is ignored: DB_ERR_EXISTS: record users:m00001 exists already
 ```
 
 **Unique constraint as a business rule**:
@@ -80,7 +80,7 @@ catch (EdbeException e) when (e.Name == "DB_ERR_EXISTS") { }
 db.Execute("CREATE UNIQUE INDEX ux_email ON users(email);");
 try
 {
-    db.Insert("users", new { email = "morgan@example.com" });
+    db.Insert("users", new { email = "m00001@example.invalid" });
 }
 catch (EdbeException e) when (e.Name == "DB_ERR_CONFLICT")
 {

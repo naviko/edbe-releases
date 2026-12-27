@@ -10,7 +10,7 @@ that returns rows from a write (`PUT`, `INSERT`, `UPDATE`, `DELETE FROM`) commit
 see the rows.
 
 ```csharp
-db.Put("users:morgan", new { name = "Morgan" });     // committed
+db.Put("users:m00001", new { name = "M00001" });     // committed
 db.Insert("events", new { kind = "login" });         // committed; returns "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 ```
 
@@ -23,9 +23,9 @@ so a `using` block is the safe form: if an exception leaves the block, nothing i
 long total;
 using (var tx = db.Begin())
 {
-    tx.Insert("orders", new { user = "morgan", total = 10 });      // user holds the bare id of users:morgan
-    tx.Insert("orders", new { user = "morgan", total = 25 });
-    total = tx.Query("SELECT SUM(total) AS t FROM orders WHERE user = ?", "morgan")[0].Get<long>("t");
+    tx.Insert("orders", new { user = "m00001", total = 10 });      // user holds the bare id of users:m00001
+    tx.Insert("orders", new { user = "m00001", total = 25 });
+    total = tx.Query("SELECT SUM(total) AS t FROM orders WHERE user = ?", "m00001")[0].Get<long>("t");
     tx.Commit();
 }
 // total == 35
@@ -73,7 +73,7 @@ transaction.
 ```csharp
 using (var r = db.Begin(false))
 {
-    db.Insert("orders", new { user = "ana", total = 5 });      // committed, but not in r's snapshot
+    db.Insert("orders", new { user = "a02", total = 5 });      // committed, but not in r's snapshot
     r.Query("SELECT COUNT(*) AS n FROM orders");               // [ { "n": 2 } ]
     r.Query("SELECT SUM(total) AS t FROM orders");             // [ { "t": 35 } ]
 }
@@ -102,7 +102,7 @@ transaction, clear both. A `Transaction` can also override them for itself with 
 `SetLabel` / `SetPrincipal`.
 
 ```csharp
-T WithUser<T>(string userAddress, Func<Transaction, T> fn)   // "users:morgan": the principal is an address
+T WithUser<T>(string userAddress, Func<Transaction, T> fn)   // "users:m00001": the principal is an address
 {
     db.SetLabel("app");
     db.SetPrincipal(userAddress);
@@ -117,7 +117,7 @@ T WithUser<T>(string userAddress, Func<Transaction, T> fn)   // "users:morgan": 
 }
 
 // with GRANT SELECT, UPDATE ON users TO app WHERE id = @principal.id
-WithUser("users:morgan", tx => tx.Query("SELECT name FROM users"));   // [ { "name": "Morgan" } ]
+WithUser("users:m00001", tx => tx.Query("SELECT name FROM users"));   // [ { "name": "M00001" } ]
 ```
 
 ## Async

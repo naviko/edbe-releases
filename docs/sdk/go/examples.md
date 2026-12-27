@@ -28,11 +28,11 @@ db.Execute(`
   CREATE INDEX idx_task_status ON tasks(status, due);
 `)                                                                            // nil
 
-db.Put("users:morgan", M{"name": "Morgan", "email": "morgan@example.com"})   // nil
+db.Put("users:m00001", M{"name": "M00001", "email": "m00001@example.invalid"})   // nil
 
 // The owner field refers to a user, so it stores the bare id.
-t1, _ := db.Insert("tasks", M{"title": "Write docs", "status": "open", "due": "2026-11-10", "owner": "morgan"})
-t2, _ := db.Insert("tasks", M{"title": "Ship", "status": "open", "due": "2026-11-12", "owner": "morgan"})
+t1, _ := db.Insert("tasks", M{"title": "Write docs", "status": "open", "due": "2026-11-10", "owner": "m00001"})
+t2, _ := db.Insert("tasks", M{"title": "Ship", "status": "open", "due": "2026-11-12", "owner": "m00001"})
 // 1, nil and 2, nil  (int64: the collection is ID INTEGER)
 
 type Task struct {
@@ -51,16 +51,16 @@ for _, task := range tasks {
 
 db.Execute("UPDATE tasks SET status = 'done', done_at = ? WHERE id = ?", "2026-11-09", t1)   // nil
 db.Get(fmt.Sprintf("tasks:%v", t1))
-// map[done_at:2026-11-09 due:2026-11-10 id:1 owner:morgan status:done title:Write docs], nil
+// map[done_at:2026-11-09 due:2026-11-10 id:1 owner:m00001 status:done title:Write docs], nil
 
 type Assignment struct{ Title, Owner string }
 edbe.QueryAs[Assignment](db, `SELECT t.title AS title, u.name AS owner
   FROM tasks t JOIN users u ON u.id = t.owner WHERE t.id = ?`, t1)
-// [{Write docs Morgan}], nil
+// [{Write docs M00001}], nil
 
 db.Execute("UPDATE tasks SET done_at = NULL WHERE id = ?", t1)   // nil  (removes the field)
 db.Get(fmt.Sprintf("tasks:%v", t1))
-// map[due:2026-11-10 id:1 owner:morgan status:done title:Write docs], nil
+// map[due:2026-11-10 id:1 owner:m00001 status:done title:Write docs], nil
 db.Delete(fmt.Sprintf("tasks:%v", t2))                          // nil
 edbe.QueryAs[struct{ N int64 }](db, "SELECT COUNT(*) AS n FROM tasks")
 // [{1}], nil
@@ -77,39 +77,39 @@ another record's id is read with a join. Both are shown.
 ```go
 db, _ := edbe.Open(":memory:")
 defer db.Close()
-db.Put("users:morgan", M{"name": "Morgan"})                      // nil
-db.Put("users:ana", M{"name": "Ana"})                            // nil
-acme, _ := db.Insert("companies", M{"name": "Acme"})             // 01a1d6d0-ffd0-7000-a25e-240128e04c6f, nil
-docs, _ := db.Insert("projects", M{"name": "Docs", "company": acme})
+db.Put("users:m00001", M{"name": "M00001"})                      // nil
+db.Put("users:a02", M{"name": "A02"})                            // nil
+org1, _ := db.Insert("companies", M{"name": "Org1"})             // 01a1d6d0-ffd0-7000-a25e-240128e04c6f, nil
+docs, _ := db.Insert("projects", M{"name": "Docs", "company": org1})
 // 01a1d6d0-ffd0-7001-a4fe-dba57d88fe12, nil
 
 // Insert returned bare ids; edges connect addresses, so prefix the collection.
-company := "companies:" + acme.(string)
+company := "companies:" + org1.(string)
 project := "projects:" + docs.(string)
-db.Execute("LINK users:morgan ->works_at-> ?", company)          // nil
-db.Execute("LINK users:ana ->works_at-> ?", company)             // nil
-db.Execute("LINK users:morgan ->friend-> users:ana")             // nil
-db.Execute("LINK ? ->member-> users:ana", project)               // nil
+db.Execute("LINK users:m00001 ->works_at-> ?", company)          // nil
+db.Execute("LINK users:a02 ->works_at-> ?", company)             // nil
+db.Execute("LINK users:m00001 ->friend-> users:a02")             // nil
+db.Execute("LINK ? ->member-> users:a02", project)               // nil
 
 type Named struct{ Name string }
 type Count struct{ N int64 }
-// Find everyone who works at Acme by following edges in reverse.
+// Find everyone who works at Org1 by following edges in reverse.
 edbe.QueryAs[Named](db, "SELECT name FROM ?<-works_at ORDER BY name", company)
-// [{Ana} {Morgan}], nil
+// [{A02} {M00001}], nil
 
-edbe.QueryAs[Named](db, "SELECT name FROM users:morgan->friend->works_at") // two hops
-// [{Acme}], nil
+edbe.QueryAs[Named](db, "SELECT name FROM users:m00001->friend->works_at") // two hops
+// [{Org1}], nil
 
 // the company field holds the bare id, which is what c.id carries
-edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Acme'")
+edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN companies c ON p.company = c.id WHERE c.name = 'Org1'")
 // [{Docs}], nil
 
-edbe.QueryAs[Count](db, "SELECT COUNT(*) AS n FROM users:morgan->*") // any edge type
+edbe.QueryAs[Count](db, "SELECT COUNT(*) AS n FROM users:m00001->*") // any edge type
 // [{2}], nil
 
-db.Delete("users:ana")                                           // nil; removes her edges too
+db.Delete("users:a02")                                           // nil; removes her edges too
 edbe.QueryAs[Named](db, "SELECT name FROM ?<-works_at", company)
-// [{Morgan}], nil
+// [{M00001}], nil
 edbe.QueryAs[Count](db, "SELECT COUNT(*) AS n FROM ?->member", project)
 // [{0}], nil
 ```
@@ -136,10 +136,10 @@ edbe.QueryAs[struct{ Title string }](db, `SELECT title FROM notes WHERE match(bo
 // [{Backups}], nil
 
 db.Execute("CREATE TEXT INDEX tri_people ON people(name) TRIGRAM;")          // nil
-db.Insert("people", M{"name": "Jon Smith"})
-db.Insert("people", M{"name": "Joan Smyth"})
-edbe.QueryAs[Hit](db, "SELECT name AS title, similar(name, 'jon smith') AS score FROM people WHERE similar(name, 'jon smith') > 0.3 ORDER BY score DESC")
-// [{Jon Smith 1} {Joan Smyth 0.35294117647058826}], nil
+db.Insert("people", M{"name": "J01 S2345"})
+db.Insert("people", M{"name": "J0A1 S2Y45"})
+edbe.QueryAs[Hit](db, "SELECT name AS title, similar(name, 'j01 s2345') AS score FROM people WHERE similar(name, 'j01 s2345') > 0.3 ORDER BY score DESC")
+// [{J01 S2345 1} {J0A1 S2Y45 0.35294117647058826}], nil
 
 db.Execute("CREATE VECTOR INDEX vx ON docs(embedding) DIMS 3 METRIC cosine;") // nil
 db.Insert("docs", M{"title": "a", "embedding": []float64{1, 0, 0}})
@@ -172,9 +172,9 @@ db.Execute(`
 `)                                                                  // nil
 // org and owner refer to records in fixed collections, so they store bare ids; the policy
 // compares owner with @principal.id, the bare id of the principal's address.
-db.Put("orgs:acme", M{"name": "Acme"})                              // nil
-db.Put("members:morgan", M{"name": "Morgan", "org": "acme"})        // nil
-db.Put("members:zed", M{"name": "Zed", "org": "other"})             // nil
+db.Put("orgs:org1", M{"name": "Org1"})                              // nil
+db.Put("members:m00001", M{"name": "M00001", "org": "org1"})        // nil
+db.Put("members:z01", M{"name": "Z01", "org": "other"})             // nil
 
 // Per request: one transaction under the label app, acting as a member, identified by the
 // address of the members record.
@@ -195,55 +195,55 @@ type Member struct{ Name string }
 type Document struct{ Title, Owner string }
 var members []Member
 var docs []Document
-asMember("members:morgan", func(tx *edbe.Tx) (err error) {
-	docID, err = tx.Insert("docs", M{"org": "acme", "owner": "morgan", "title": "Plan"})
+asMember("members:m00001", func(tx *edbe.Tx) (err error) {
+	docID, err = tx.Insert("docs", M{"org": "org1", "owner": "m00001", "title": "Plan"})
 	return err
 })                                                                  // nil
 fmt.Println(docID)   // 01a1d6e7-1033-7000-8ca9-99abbac6f35b
 
-asMember("members:morgan", func(tx *edbe.Tx) (err error) {
+asMember("members:m00001", func(tx *edbe.Tx) (err error) {
 	members, err = edbe.QueryAs[Member](tx, "SELECT name FROM members")
 	return err
 })                                                                  // nil
-fmt.Println(members) // [{Morgan}]  The policy hides Zed because he belongs to another org.
+fmt.Println(members) // [{M00001}]  The policy hides Z01 because he belongs to another org.
 
 // The label determines which fields SELECT * returns. Keep these rows as maps.
 var rows []map[string]any
 
-asMember("members:morgan", func(tx *edbe.Tx) (err error) {
+asMember("members:m00001", func(tx *edbe.Tx) (err error) {
 	rows, err = tx.Query("SELECT * FROM members")
 	return err
 })                                                                  // nil
-fmt.Println(rows)    // [map[id:morgan name:Morgan]]  org is not granted, so * leaves it out
+fmt.Println(rows)    // [map[id:m00001 name:M00001]]  org is not granted, so * leaves it out
 
-asMember("members:morgan", func(tx *edbe.Tx) (err error) {
+asMember("members:m00001", func(tx *edbe.Tx) (err error) {
 	docs, err = edbe.QueryAs[Document](tx, "SELECT title, owner FROM docs WHERE id = ?", docID)
 	return err
 })                                                                  // nil
-fmt.Println(docs)    // [{Plan morgan}]
+fmt.Println(docs)    // [{Plan m00001}]
 
-asMember("members:zed", func(tx *edbe.Tx) (err error) {
+asMember("members:z01", func(tx *edbe.Tx) (err error) {
 	docs, err = edbe.QueryAs[Document](tx, "SELECT title FROM docs")
 	return err
 })                                                                  // nil
-fmt.Println(docs)    // []  nothing from Acme is visible to Zed
+fmt.Println(docs)    // []  nothing from Org1 is visible to Z01
 
-asMember("members:zed", func(tx *edbe.Tx) error {
-	_, err := tx.Insert("docs", M{"org": "acme", "owner": "zed", "title": "Spoof"})
+asMember("members:z01", func(tx *edbe.Tx) error {
+	_, err := tx.Insert("docs", M{"org": "org1", "owner": "z01", "title": "Spoof"})
 	return err
 })
 // DB_ERR_DENIED: row-level policy denies insert into docs
 
-asMember("members:morgan", func(tx *edbe.Tx) error {
+asMember("members:m00001", func(tx *edbe.Tx) error {
 	return tx.Execute("UPDATE docs SET title = 'Plan 2' WHERE id = ?", docID)
 })                                                                  // nil
-asMember("members:morgan", func(tx *edbe.Tx) error {
+asMember("members:m00001", func(tx *edbe.Tx) error {
 	return tx.Execute("UPDATE docs SET org = 'x' WHERE id = ?", docID)
 })
 // DB_ERR_DENIED: label 'app' may not update field org of docs
 
 edbe.QueryAs[struct{ Title, Org string }](db, "SELECT title, org FROM docs") // outside, no label
-// [{Plan 2 acme}], nil
+// [{Plan 2 org1}], nil
 ```
 
 The label and principal belong to the transaction, so one `DB` serves every user from many
@@ -367,12 +367,12 @@ db.Execute(`
     editors REF authors[] ON DELETE REMOVE
   );
 `)                                                                 // nil
-ada, _ := db.Insert("authors", M{"name": "Ada", "team": "core"})   // 1, nil
-bo, _ := db.Insert("authors", M{"name": "Bo", "team": "docs"})     // 2, nil
-cy, _ := db.Insert("authors", M{"name": "Cy", "team": "core"})     // 3, nil
-db.Insert("posts", M{"title": "Pages", "words": 900, "author": ada, "editors": []any{bo, cy}})   // 1, nil
-db.Insert("posts", M{"title": "Guides", "words": 400, "author": bo, "editors": []any{ada}})      // 2, nil
-db.Insert("posts", M{"title": "Trees", "words": 1500, "author": ada})                           // 3, nil
+a01, _ := db.Insert("authors", M{"name": "A01", "team": "core"})   // 1, nil
+b2, _ := db.Insert("authors", M{"name": "B2", "team": "docs"})     // 2, nil
+c1, _ := db.Insert("authors", M{"name": "C1", "team": "core"})     // 3, nil
+db.Insert("posts", M{"title": "Pages", "words": 900, "author": a01, "editors": []any{b2, c1}})   // 1, nil
+db.Insert("posts", M{"title": "Guides", "words": 400, "author": b2, "editors": []any{a01}})      // 2, nil
+db.Insert("posts", M{"title": "Trees", "words": 1500, "author": a01})                           // 3, nil
 
 // A write that names a record that does not exist is refused, and uses up no id.
 db.Insert("posts", M{"title": "Ghost", "author": 9})
@@ -387,13 +387,13 @@ type Title struct{ Title string }
 type Byline struct{ Title, Author string }
 
 // Conditions and joins on a reference need no index.
-edbe.QueryAs[Post](db, "SELECT id, title FROM posts WHERE author = ? ORDER BY id", ada)
+edbe.QueryAs[Post](db, "SELECT id, title FROM posts WHERE author = ? ORDER BY id", a01)
 // [{1 Pages []} {3 Trees []}], nil
 
 edbe.QueryAs[Byline](db, "SELECT p.title AS title, a.name AS author FROM posts p JOIN authors a ON a.id = p.author WHERE a.team = ?", "docs")
-// [{Guides Bo}], nil
+// [{Guides B2}], nil
 
-edbe.QueryAs[Title](db, "SELECT title FROM posts WHERE any(editors, '=', ?)", cy)
+edbe.QueryAs[Title](db, "SELECT title FROM posts WHERE any(editors, '=', ?)", c1)
 // [{Pages}], nil
 
 // Find posts by the core team and authors without posts.
@@ -401,7 +401,7 @@ edbe.QueryAs[Title](db, "SELECT title FROM posts WHERE author IN (SELECT id FROM
 // [{Pages} {Trees}], nil
 
 edbe.QueryAs[struct{ Name string }](db, "SELECT name FROM authors a WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author = a.id)")
-// [{Cy}], nil
+// [{C1}], nil
 
 type Totals struct {
 	Name  string
@@ -409,17 +409,17 @@ type Totals struct {
 	Words int64
 }
 edbe.QueryAs[Totals](db, "SELECT a.name AS name, (SELECT COUNT(*) FROM posts p WHERE p.author = a.id) AS posts FROM authors a ORDER BY a.name")
-// [{Ada 2 0} {Bo 1 0} {Cy 0 0}], nil
+// [{A01 2 0} {B2 1 0} {C1 0 0}], nil
 
 // Include word counts and sort authors by the total number of words.
 edbe.QueryAs[Totals](db, `
   WITH totals AS (SELECT author, SUM(words) AS words, COUNT(*) AS n FROM posts GROUP BY author)
   SELECT a.name AS name, t.n AS posts, t.words AS words FROM authors a JOIN totals t ON t.author = a.id
   ORDER BY t.words DESC`)
-// [{Ada 2 2400} {Bo 1 400}], nil
+// [{A01 2 2400} {B2 1 400}], nil
 
-// Deleting Bo removes his post and his ID from every editors array.
-db.Delete(fmt.Sprintf("authors:%v", bo)) // nil
+// Deleting B2 removes his post and his ID from every editors array.
+db.Delete(fmt.Sprintf("authors:%v", b2)) // nil
 edbe.QueryAs[Post](db, "SELECT id, title, editors FROM posts ORDER BY id")
 // [{1 Pages [3]} {3 Trees []}], nil
 ```

@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+
 ## Install
 
 Choose your [SDK](README.md#language-sdks) and download the matching package from
@@ -38,12 +40,12 @@ const db = new Database("app.edbe", { mode: "fast" });  // "default" when no mod
 - A **collection** is a named set of records: `users`, `projects`. It is created by the first
   write into it, or explicitly with `CREATE COLLECTION`.
 - A **record** is a JSON document stored at the address `collection:id`. The id is one you
-  supply (`morgan` in `users:morgan`) or one the engine generates (a UUID such as
+  supply (`m00001` in `users:m00001`) or one the engine generates (a UUID such as
   `018f6e2a-...`, or a number in an `ID INTEGER` collection); query rows carry it in their `id`
   column. See [record ids](record-ids.md).
 - A **document** is any JSON value, usually an object. Nested fields are addressed with dots
   and brackets: `address.city`, `tags[0]`.
-- An **edge** links two records with a type: `LINK users:morgan ->owns-> projects:1`. Traverse forward with `users:morgan->owns` or backward with `projects:1<-owns`.
+- An **edge** links two records with a type: `LINK users:m00001 ->owns-> projects:1`. Traverse forward with `users:m00001->owns` or backward with `projects:1<-owns`.
 - An **index** speeds up filters and sorts on a field (`CREATE INDEX`, optionally unique), or
   enables [search](search.md): full text, similarity, or vectors. Joins and subqueries work
   on any field without one.
@@ -53,13 +55,13 @@ const db = new Database("app.edbe", { mode: "fast" });  // "default" when no mod
 ## First records from the CLI
 
 ```sh
-edbe app.edbe 'PUT users:morgan {"name":"Morgan","city":"Miami","age":31};'
-# {"id":"morgan"}
-edbe app.edbe 'PUT projects {"name":"Docs","owner":"morgan"};'
+edbe app.edbe 'PUT users:m00001 {"name":"M00001","city":"M-001","age":31};'
+# {"id":"m00001"}
+edbe app.edbe 'PUT projects {"name":"Docs","owner":"m00001"};'
 # {"id":"018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"}
-edbe app.edbe "SELECT name FROM users WHERE city = 'Miami';"
-# {"name":"Morgan"}
-edbe app.edbe "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.city = 'Miami';"
+edbe app.edbe "SELECT name FROM users WHERE city = 'M-001';"
+# {"name":"M00001"}
+edbe app.edbe "SELECT p.name FROM projects p JOIN users u ON u.id = p.owner WHERE u.city = 'M-001';"
 # {"p.name":"Docs"}
 edbe app.edbe --check          # structural check, JSON report
 # {"pages":1,"leaves":1,"entries":4,"depth":1,"overflow_values":0,"index_entries":0,"problems":[]}
@@ -74,18 +76,18 @@ object per line. The CLI takes no parameters: `?` placeholders are bound from th
 const { Database } = require("edbe");
 const db = new Database("app.edbe");
 
-db.put("users:morgan", { name: "Morgan", city: "Miami", age: 31 });   // returns undefined
-const id = db.insert("projects", { name: "Docs", owner: "morgan" });
+db.put("users:m00001", { name: "M00001", city: "M-001", age: 31 });   // returns undefined
+const id = db.insert("projects", { name: "Docs", owner: "m00001" });
 // id === "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10"
 
-const rows = db.query("SELECT name FROM users WHERE city = ?", ["Miami"]);
-// rows === [ { name: "Morgan" } ]
+const rows = db.query("SELECT name FROM users WHERE city = ?", ["M-001"]);
+// rows === [ { name: "M00001" } ]
 
 const project = db.get(`projects:${id}`);
-// project === { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "morgan" }
+// project === { id: "018f6e2a-7c3b-7d41-9a2e-4f1c8b7d2a10", name: "Docs", owner: "m00001" }
 
-db.execute(`LINK users:morgan ->owns-> projects:${id};`);         // returns undefined
-const owned = db.query("SELECT name FROM users:morgan->owns");
+db.execute(`LINK users:m00001 ->owns-> projects:${id};`);         // returns undefined
+const owned = db.query("SELECT name FROM users:m00001->owns");
 // owned === [ { name: "Docs" } ]
 
 db.close();

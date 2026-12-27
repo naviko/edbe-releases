@@ -60,9 +60,9 @@ A parameter of an unsupported Python type raises `TypeError` (not `EdbeError`).
 
 ```python
 try:
-    db.execute("INSERT INTO users (id, doc) VALUES (?, ?)", "morgan", {"name": "Morgan"})
+    db.execute("INSERT INTO users (id, doc) VALUES (?, ?)", "m00001", {"name": "M00001"})
 except EdbeError as e:
-    if e.name != "DB_ERR_EXISTS":      # str(e): "DB_ERR_EXISTS: record users:morgan exists already"
+    if e.name != "DB_ERR_EXISTS":      # str(e): "DB_ERR_EXISTS: record users:m00001 exists already"
         raise
 ```
 
@@ -79,8 +79,8 @@ def register(email):
             return {"error": "email already registered"}
         raise
 
-register("morgan@example.com")    # "01a1cbcd-bb06-7000-8af7-2e235c790691"
-register("morgan@example.com")    # {"error": "email already registered"}
+register("m00001@example.invalid")    # "01a1cbcd-bb06-7000-8af7-2e235c790691"
+register("m00001@example.invalid")    # {"error": "email already registered"}
 ```
 
 **A reference as a business rule**: a write that names a missing record, and a delete of a

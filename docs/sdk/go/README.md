@@ -2,6 +2,8 @@
 
 **edbe 0.1.9 (Alpha)**
 
+[Best practices · Store scores and load a typed leaderboard](best-practices.md)
+
 The Go package carries the engine for Linux (x64, ARM64) and macOS (Intel, Apple silicon),
 compiled: nothing of edbe is compiled when you build. How the engine is reached depends on
 the build:
@@ -67,44 +69,44 @@ func main() {
 	defer db.Close()
 
 	// Explicit ids: the address collection:id, created or replaced.
-	db.Put("users:morgan", map[string]any{"name": "Morgan", "city": "Miami", "age": 31}) // nil
+	db.Put("users:m00001", map[string]any{"name": "M00001", "city": "M-001", "age": 31}) // nil
 
 	// Generated ids: the engine picks a UUIDv7 unless the collection was declared otherwise.
 	// A reference to a record in a known collection stores the bare id.
-	project, err := db.Insert("projects", map[string]any{"name": "Docs", "owner": "morgan"})
+	project, err := db.Insert("projects", map[string]any{"name": "Docs", "owner": "m00001"})
 	// 01a1d6cd-fbc0-7000-84e3-8c36057e5508, nil
 
 	// Use a struct when you know the fields. Each ? binds one argument in order.
 	type Named struct{ Name string }
-	edbe.QueryAs[Named](db, "SELECT name FROM users WHERE city = ?", "Miami")
-	// [{Morgan}], nil
+	edbe.QueryAs[Named](db, "SELECT name FROM users WHERE city = ?", "M-001")
+	// [{M00001}], nil
 
 	// PUT and INSERT statements return the record's id as a row.
-	db.Query(`PUT users:ana {"name":"Ana","city":"Miami"};`)
-	// [map[id:ana]], nil
+	db.Query(`PUT users:a02 {"name":"A02","city":"M-001"};`)
+	// [map[id:a02]], nil
 
 	// Relations are edges between addresses; a traversal follows them.
-	db.Execute("LINK users:morgan ->owns-> ?", "projects:"+project.(string)) // nil
-	edbe.QueryAs[Named](db, "SELECT name FROM users:morgan->owns")
+	db.Execute("LINK users:m00001 ->owns-> ?", "projects:"+project.(string)) // nil
+	edbe.QueryAs[Named](db, "SELECT name FROM users:m00001->owns")
 	// [{Docs}], nil
 
 	// Get takes the address and returns the record as a GET statement does: its id and fields.
 	db.Get("projects:" + project.(string))
-	// map[id:01a1d6cd-fbc0-7000-84e3-8c36057e5508 name:Docs owner:morgan], nil
+	// map[id:01a1d6cd-fbc0-7000-84e3-8c36057e5508 name:Docs owner:m00001], nil
 
 	// Lookups on id take the bare id, so a reference field joins directly.
-	edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "morgan")
+	edbe.QueryAs[Named](db, "SELECT p.name AS name FROM projects p JOIN users u ON u.id = p.owner WHERE u.id = ?", "m00001")
 	// [{Docs}], nil
 
 	// Several writes, one commit.
 	tx, err := db.Begin(true)
-	tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "morgan")    // nil
-	tx.Insert("events", map[string]any{"kind": "birthday", "user": "morgan"})
+	tx.Execute("UPDATE users SET age = age + 1 WHERE id = ?", "m00001")    // nil
+	tx.Insert("events", map[string]any{"kind": "birthday", "user": "m00001"})
 	// 01a1d6cd-fbc2-7000-af09-75dba9d1f881, nil
 	tx.Commit() // nil
 
-	fmt.Println(db.Get("users:morgan"))
-	// map[age:32 city:Miami id:morgan name:Morgan], nil
+	fmt.Println(db.Get("users:m00001"))
+	// map[age:32 city:M-001 id:m00001 name:M00001], nil
 }
 ```
 
@@ -129,7 +131,7 @@ type User struct {
 }
 
 users, err := edbe.QueryAs[User](db,
-    "SELECT id, name, age FROM users WHERE city = ?", "Miami")
+    "SELECT id, name, age FROM users WHERE city = ?", "M-001")
 if err != nil {
     return err
 }
@@ -141,18 +143,18 @@ for _, user := range users {
 ## Records and queries
 
 ```go
-db.Put("users:ada", map[string]any{"name": "Ada", "city": "Oslo"})   // nil
-db.Put("users:bo", `{"name":"Bo","city":"Rome"}`)                     // nil: JSON text works too
+db.Put("users:a01", map[string]any{"name": "A01", "city": "O-01"})   // nil
+db.Put("users:b2", `{"name":"B2","city":"R-01"}`)                     // nil: JSON text works too
 
-db.Get("users:ada")      // map[city:Oslo id:ada name:Ada], nil
+db.Get("users:a01")      // map[city:O-01 id:a01 name:A01], nil
 db.Get("users:nobody")   // nil, nil
 
-db.Query("SELECT * FROM users WHERE city = ?", "Oslo")   // [map[city:Oslo id:ada name:Ada]], nil
+db.Query("SELECT * FROM users WHERE city = ?", "O-01")   // [map[city:O-01 id:a01 name:A01]], nil
 
 db.Execute("CREATE COLLECTION invoices ID INTEGER START 100;")   // nil
 db.Insert("invoices", map[string]any{"total": 10})              // 100, nil  (an int64)
 
-db.Delete("users:bo")    // nil
+db.Delete("users:b2")    // nil
 ```
 
 `?` binds parameters in order: `nil`, `bool`, integers, floats, `string`, `[]byte`, and
@@ -174,8 +176,8 @@ ins.Close()                                                          // nil
 
 ```go
 tx, err := db.Begin(true)                                          // true: a write transaction
-tx.Put("users:cy", map[string]any{"name": "Cy", "city": "Oslo"})   // nil
-edbe.QueryAs[struct{ N int64 }](tx, "SELECT COUNT(*) AS n FROM users WHERE city = ?", "Oslo") // [{2}], nil
+tx.Put("users:c1", map[string]any{"name": "C1", "city": "O-01"})   // nil
+edbe.QueryAs[struct{ N int64 }](tx, "SELECT COUNT(*) AS n FROM users WHERE city = ?", "O-01") // [{2}], nil
 tx.Commit()                                                         // nil; Rollback() discards
 ```
 
