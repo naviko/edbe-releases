@@ -1052,6 +1052,9 @@ SELECT count(*) AS n FROM authors;                      -- {"n":3}
 
 ### CREATE COLLECTION name [ID UUID | ID INTEGER [START n] | ID STRING] [STRICT] [(fields)]
 
+For **auto-increment**, choose `ID INTEGER` or `ID INTEGER START n` and omit
+the id when inserting. See [generated ids and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints).
+
 In field declarations `INT` means `INTEGER`, `FLOAT` and `REAL` mean `NUMBER`,
 `STRING` means `TEXT`, `BOOLEAN` means `BOOL` and `JSON` means `OBJECT`.
 

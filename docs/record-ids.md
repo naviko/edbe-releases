@@ -7,6 +7,17 @@ A record is addressed as `collection:id`. The **address** is what `GET`, `PUT`, 
 column carries. You can choose the id or let the engine generate it; how it generates is a
 property of the collection called its **id kind**.
 
+## Auto-increment with ID INTEGER
+
+`CREATE COLLECTION tickets ID INTEGER;` generates ids starting at 1.
+`CREATE COLLECTION tickets ID INTEGER START 1000;` starts at 1000 instead.
+Choose one declaration when creating the collection. Omit `id` on insert and
+read the generated id from the returned row. Only the collection id has an
+auto-increment counter. Use `UNIQUE` for other fields that must be distinct.
+
+Try [auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints)
+or read about [rollbacks, deletes and explicit ids](#integer-counters).
+
 ## The three kinds
 
 ```sql

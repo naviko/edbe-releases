@@ -38,7 +38,7 @@ and how `RESTRICT`, `CASCADE`, `SET NULL` and `REMOVE` affect references.
 | Need | Representation | Query or write rule |
 | --- | --- | --- |
 | Generated text id | `ID UUID` (default) | Omit the id for UUIDv7. Explicit text is allowed. |
-| Generated numeric id | `ID INTEGER START 100` | Bind a number. Explicit ids are whole numbers from zero through 9,007,199,254,740,991. |
+| Auto-increment numeric id | `ID INTEGER START 100` | Bind a number. Explicit ids are whole numbers from zero through 9,007,199,254,740,991. |
 | Natural key | `ID STRING` | Supply the id on every insert. The key `places:pier` has the bare id `'pier'`. |
 | Calendar date | `TEXT` with fixed-width `YYYY-MM-DD` | Use an inclusive start and exclusive end. See [date queries](query-cookbook.md#text-numbers-and-dates). |
 | Timestamp | Uniform UTC text or a numeric epoch with one agreed unit | Use the same offset, precision and format throughout an indexed field. |
@@ -46,6 +46,8 @@ and how `RESTRICT`, `CASCADE`, `SET NULL` and `REMOVE` affect references.
 | Location | Two `NUMBER` fields with range checks | Filter a conservative rectangle, then compute distance. See [map queries](query-cookbook.md#latitude-longitude-and-nearby-places). |
 | Embedding | An `ARRAY` of numbers with a matching vector index | Use a fixed model, dimension and metric. See [vector queries](query-cookbook.md#vector-retrieval). |
 | Many-to-many relationship | A `REF` array or named edges created with `LINK` | Choose edges for reverse traversal or multi-hop paths. See [graph queries](query-cookbook.md#graph-traversal). |
+
+For a working example see [auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints).
 
 `id` is indexed automatically. In a projection `doc.id` addresses a user field
 called `id`. For stable pagination keep the same sort keys in the continuation

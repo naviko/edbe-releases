@@ -13,7 +13,7 @@ use a synthetic grid centered at zero latitude and longitude.
 | Page | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, open a database, the data model, first records from the CLI and from Node |
-| [SQL query cookbook](query-cookbook.md) | 156 queries with results on one dataset, including map coordinates, vector search, graph paths, reports and encryption |
+| [SQL query cookbook](query-cookbook.md) | 228 tested examples, from [auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints), key-value storage and graph basics to search, reports and encryption |
 | [Field types and indexes](field-types.md) | Every declared field type, concrete predicates, index choices, ids and special representations |
 | [Guide for AI assistants](llms.md) | The rules and patterns an AI coding assistant needs to write correct edbe code; also published as `llms.txt` and `llms-full.txt` on the website |
 | [Schemas and constraints](schemas.md) | Typed fields, required fields, defaults, checks, unique values, strict collections; references between records: declaring and writing them, `ON DELETE` rules, cycles, querying through them without an index |
@@ -32,7 +32,7 @@ use a synthetic grid centered at zero latitude and longitude.
 | --- | --- |
 | [Query language](query-language.md) | Every statement, expression, operator and function, with what each returns: joins, subqueries (`IN`, `EXISTS`, a query as a value, reading the outer row), queries as sources (`FROM (SELECT ...)`, `JOIN (SELECT ...)`, `WITH`), limits and errors |
 | [Data types](data-types.md) | JSON values, numbers and arithmetic, text, dates, nulls, arrays and objects |
-| [Record ids](record-ids.md) | Explicit and generated ids, the UUID / INTEGER / STRING kinds, how ids compare, the `{"id"}` row every `PUT` and `INSERT` returns |
+| [Record ids](record-ids.md) | Explicit and generated ids, UUIDs, auto-incrementing integers and string keys, how ids compare, the `{"id"}` row every `PUT` and `INSERT` returns |
 | [C API](c-api.md) | Every exported function of `edbe.h`, grouped by purpose, with the rules for buffers and handles |
 
 ## Language SDKs

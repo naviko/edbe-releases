@@ -16,7 +16,7 @@ GRANT SELECT ON notes TO app WHERE owner = @principal.id;
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [SQL cookbook](docs/query-cookbook.md) · [Field types and indexes](docs/field-types.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [SDK best practices](docs/README.md#language-sdks) · [AI assistants](docs/llms.md)
+[Getting started](docs/getting-started.md) · [SQL cookbook and everyday tasks](docs/query-cookbook.md) · [Field types and indexes](docs/field-types.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [SDK best practices](docs/README.md#language-sdks) · [AI assistants](docs/llms.md)
 
 **SDKs** · [Node.js and Bun](docs/sdk/node/README.md) · [Python](docs/sdk/python/README.md) · [C# / .NET](docs/sdk/dotnet/README.md) · [Go](docs/sdk/go/README.md) · [Elixir](docs/sdk/elixir/README.md) · [Rust](docs/sdk/rust/README.md) · [Odin](docs/sdk/odin/README.md) · [C](docs/c-api.md) · [C++](docs/sdk/cpp/README.md)
 

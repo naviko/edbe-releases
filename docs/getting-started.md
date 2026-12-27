@@ -2,7 +2,7 @@
 
 **edbe 0.1.9 (Alpha)**
 
-[SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
+[Everyday database tasks](query-cookbook.md#everyday-database-tasks) · [Auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints) · [Field types and indexes](field-types.md)
 
 ## Install
 

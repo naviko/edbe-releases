@@ -11,6 +11,13 @@ document that breaks a rule is refused before anything is stored.
 
 Declarations are optional and per collection. You can start schemaless and add rules later.
 
+## Auto-increment and unique fields
+
+Use `ID INTEGER` to generate numeric record ids and `TEXT NOT NULL UNIQUE` to
+require a distinct value such as an email. See the [complete example with duplicate
+handling](query-cookbook.md#auto-increment-and-unique-constraints) and
+[unique indexes on multiple fields](field-types.md#unique-and-partial-indexes).
+
 ## Declare fields
 
 ```sql
