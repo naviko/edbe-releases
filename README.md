@@ -1,5 +1,7 @@
 # edbe
 
+**edbe 0.1.9 (Alpha)**
+
 An embedded database for applications: documents, relationships, search and permissions in
 one small library, with short syntax for each. Your application opens a file. There is no
 server to run.
@@ -11,6 +13,15 @@ SELECT name FROM users:ada->follows DEPTH 3;
 SELECT title FROM articles WHERE match(body, 'deploy') ORDER BY rank() DESC;
 GRANT SELECT ON notes TO app WHERE owner = @principal.id;
 ```
+
+## Documentation
+
+[Getting started](docs/getting-started.md) · [Query language](docs/query-language.md) · [All guides](docs/README.md) · [AI assistants](docs/llms.md)
+
+**SDKs** · [Node.js and Bun](docs/sdk/node/README.md) · [Python](docs/sdk/python/README.md) · [C# / .NET](docs/sdk/dotnet/README.md) · [Go](docs/sdk/go/README.md) · [Elixir](docs/sdk/elixir/README.md) · [Rust](docs/sdk/rust/README.md) · [Odin](docs/sdk/odin/README.md) · [C](docs/c-api.md) · [C++](docs/sdk/cpp/README.md)
+
+The SDKs and documentation follow the engine release stage. Versions `0.1.x` are Alpha,
+`0.2.0` through the rest of `0.x` are Beta, and `1.0.0` onward is Production.
 
 ## Why edbe
 
@@ -41,7 +52,7 @@ GRANT SELECT ON notes TO app WHERE owner = @principal.id;
 
 ## Install
 
-Download the file for your language and platform from the [releases](../../releases).
+Download the file for your language and platform from the [releases](https://github.com/naviko/edbe-releases/releases).
 `<platform>` is `darwin_arm64` (macOS Apple silicon), `darwin_amd64` (macOS Intel),
 `linux_amd64` (Linux x64) or `linux_arm64` (Linux ARM64).
 
