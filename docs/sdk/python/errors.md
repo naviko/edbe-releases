@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Every engine failure raises `EdbeError`. Its string form is `"<STATUS>: <engine message>"`,
 or just the status name when the engine gives no message (`"DB_ERR_BUSY"`). It has three
@@ -42,7 +42,7 @@ Match on `name` or `status`, not on the message text; messages are for people.
 | `DB_ERR_CORRUPT` | -11 | the file failed validation |
 | `DB_ERR_VERSION` | -12 | the file was written by an incompatible engine version |
 | `DB_ERR_NOMEM` | -13 | allocation failed |
-| `DB_ERR_LIMIT` | -14 | a document over the size limit, a value inside more than 128 containers (also an `UPDATE ... SET` that would nest one that deep), a query over the memory limit, a statement over 1 MiB, a delete that cascades past 64 levels or a million records, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
+| `DB_ERR_LIMIT` | -14 | a document over the size limit, a value inside more than 128 containers (also an `UPDATE ... SET` that would nest one that deep), a query over the memory limit, a statement over 1,000,000,000 bytes, a delete that cascades past 1,000 levels, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
 | `DB_ERR_TX_STATE` | -15 | a call that is not valid in the transaction's current state: `COMMIT` with no transaction open; a `Transaction` used, a statement prepared on it run or a `Result` of it read after its `commit()` or `rollback()` |
 | `DB_ERR_INTERRUPTED` | -16 | cancelled by `interrupt()` or `cancel()` |
 | `DB_ERR_DENIED` | -17 | the handle's label lacks the privilege, a policy rejected the row, or a system-only statement ran under a label |

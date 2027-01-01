@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Complete Rust programs. Each runs inside a function returning `edbe::Result<()>`, assumes
 `use edbe::{Database, Mode, Transaction, Value};`, and shows the values the calls return

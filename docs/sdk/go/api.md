@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```go
 import edbe "github.com/naviko/edbe-releases/go"
@@ -40,7 +40,7 @@ on close. The zero value of every `Options` field is the engine's default
 | `Exclusive` | `false` | refuse other processes |
 | `BusyTimeout` | `0` (5 s) | how long a writer waits for another; negative fails at once |
 | `PageSize` | `0` (4096) | the page size of a new file |
-| `MaxDocumentBytes`, `MaxQueryMemory`, `MaxTxMemory`, `MaxTraversalDepth`, `MaxSnapshots` | `0` (16 MB, 256 MB, 512 MB, ...) | limits |
+| `MaxDocumentBytes`, `MaxQueryMemory`, `MaxTxMemory`, `MaxTraversalDepth`, `MaxSnapshots` | `0` | [Engine defaults](../../storage.md#limits) apply. Query and transaction memory limits are opt-in. |
 | `Journal` | `false` | record every commit in `<path>.journal` with `Exclusive: true` ([journal](#journal-and-replicas)) |
 | `Replica` | `false` | the file changes only through `JournalApply` |
 | `Log` | `nil` | `func(level int, message string)`: the engine's log lines (0 error ... 3 debug), called on engine threads |
@@ -513,7 +513,7 @@ decodes them from it ([rows and values](#rows-and-values)).
 | `db.Query("EXPLAIN SELECT ...")` | rows | how a query would be answered ([diagnostics](../../query-language.md#diagnostics)) |
 | `db.Query("SHOW COLLECTION invoices;")` | rows | `[map[definition:map[fields:[] id:map[kind:integer start:100] indexes:[] name:invoices strict:false]]]` |
 | `db.Close()` | `error` | Finalizes idle prepared statements and closes the handle. Returns `nil` if already closed. An active call, transaction or reader can return `DB_ERR_BUSY`. Finish the work and retry. The database stays usable, but statements already finalized stay closed. Calls on a closed database return `DB_ERR_INVALID_ARG`. |
-| `edbe.Version()` | `string` | the engine's version, `"0.1.10"` (`""` when the library cannot load) |
+| `edbe.Version()` | `string` | the engine's version, `"0.1.11"` (`""` when the library cannot load) |
 | `edbe.ABIVersion()` | `(major, minor int)` | the engine's C ABI version, `1, 13` |
 | `edbe.Backend()` | `string` | `"static"` (linked with cgo) or `"purego"` |
 

@@ -1,6 +1,6 @@
 # Transactions
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Implicit: one statement, one transaction
 
@@ -122,8 +122,16 @@ WithUser("users:m00001", tx => tx.Query("SELECT name FROM users"));   // [ { "na
 
 ## Async
 
-`QueryAsync` / `ExecuteAsync` / `SubmitAsync` are single implicit transactions off the
-calling thread. A multi-statement unit of work can be sent as one script:
+`QueryAsync`, `ExecuteAsync` and `SubmitAsync` run off the calling thread. For one
+independent write, let `ExecuteAsync` handle the implicit transaction. This schedules
+one task and avoids separate trips to the thread pool for begin and commit.
+
+```csharp
+await db.ExecuteAsync("INSERT INTO orders (item) VALUES (?)", default, "lamp");
+```
+
+For several statements that can run together, send one script with explicit transaction
+boundaries.
 
 ```csharp
 await db.ExecuteAsync("BEGIN; PUT a:1 {\"n\":1}; PUT b:1 {\"n\":2}; COMMIT;");
@@ -149,5 +157,24 @@ await using (var tx = await db.BeginAsync())
 Async write transactions of one handle take turns in `BeginAsync`, in the order they were
 begun, and one that waits holds no thread; it fails with `DB_ERR_BUSY` after `BusyTimeoutMs`.
 The writer is held until the transaction ends, across everything the program awaits in
-between, so await nothing slow inside one. A blocking `Transaction` may also be used from
-`Task.Run`, one call at a time, on any thread.
+between, so await nothing slow inside one.
+
+For a short transaction with application logic and no asynchronous work, you can run
+the entire synchronous transaction in one task. This keeps the read and both writes
+atomic while scheduling only one worker.
+
+```csharp
+await Task.Run(() =>
+{
+    using var tx = db.Begin();
+    if (tx.ExecuteScalar<long>("SELECT stock FROM items WHERE id = ?", "lamp") <= 0)
+        return;
+    tx.Execute("UPDATE items SET stock = stock - 1 WHERE id = ?", "lamp");
+    tx.Execute("INSERT INTO orders (item) VALUES (?)", "lamp");
+    tx.Commit();
+});
+```
+
+Keep concurrency bounded with this approach. A synchronous `Begin()` occupies a worker
+while it waits for the writer. Prefer `BeginAsync` when many callers may queue or you
+need cancellation while waiting.

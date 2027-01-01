@@ -1,6 +1,6 @@
 # Query language reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
 
@@ -15,8 +15,16 @@ UPDATE users SET age = age + 1 WHERE id = 'a101';
 DELETE FROM users WHERE id = 'a101';
 ```
 
-The SELECT returns `{"id":"a101","name":"A101"}`. JSON documents are supplied through
-`(id, doc)` or `(doc)`; arbitrary SQL column lists in INSERT are not supported.
+The `SELECT` returns `{"id":"a101","name":"A101"}`. `INSERT` accepts a whole document
+through `(id, doc)` or `(doc)`, or a list of top-level fields. This field list is
+equivalent to the `INSERT` above.
+
+```sql
+INSERT INTO users (id, name, age) VALUES ('a101', 'A101', 30);
+```
+
+Supply `id` for `ID STRING` collections. Omit it to generate an id in `ID INTEGER`
+or `ID UUID` collections.
 
 ## SQL dialect and address syntax
 
@@ -148,10 +156,10 @@ INSERT INTO users (id, doc) VALUES ('m00001', {"name":"Again"});
 
 ### INSERT INTO collection (field, ...) VALUES (?, ...)
 
-The document written as its fields, one value each: no JSON is written or read, so it is the
-form for bound parameters and for batches of typed values (`db_stmt_run_values`, the SDKs'
-batch calls). A listed `id` is the record's id; without it the id is generated. The fields are
-top-level names, each listed once; a value is any expression, an object or an array included.
+List each top-level field once and supply one expression per field. Values can include
+objects and arrays. This form lets you bind parameters or send typed batches
+(`db_stmt_run_values` and the SDK batch calls) without encoding a whole JSON document.
+Include `id` to set the record's id explicitly. It is required for `ID STRING`.
 A field given `NULL` is left out of the document, as `UPDATE ... SET field = NULL` removes
 one: its `DEFAULT` applies, and `NOT NULL` refuses it. `doc` stays the whole document: it is
 listed alone or as `(id, doc)`, and a field of that name is written `"doc"`.
@@ -326,13 +334,11 @@ SELECT u.name FROM users u JOIN projects p ON p.owner > u.id;
 -- error: DB_ERR_SYNTAX: JOIN ... ON requires an equality condition
 ```
 
-A join on a field that has no index may hold the joined collection's values of that field in
-a quarter of the memory a query may use (`max_query_memory`, 64 MB of the default 256 MB,
-[limits](#limits)): when the joined collection is too large for it, the
-statement fails with `DB_ERR_NO_INDEX` and a message naming the field. Create an index on that
-field and the bound is gone. A join on the joined collection's `id` and a join on a
-[reference](#references) never have it. [Relationships](relationships.md#join-on-a-field) is
-the guide to joins.
+A join on an unindexed field builds an in-memory index. If you set a positive
+`max_query_memory`, the index may use up to a quarter of that budget. A larger
+one returns `DB_ERR_NO_INDEX` and names the field. Index it or declare it as a
+[reference](#references) to avoid building the index for each query.
+See [relationships](relationships.md#join-on-a-field).
 
 **WHERE / HAVING** take an expression (below). `HAVING` filters groups and may name aggregate
 aliases from the item list.
@@ -513,8 +519,8 @@ WITH RECURSIVE t AS (SELECT id FROM posts) SELECT id FROM t;
 ```
 
 - **`JOIN (SELECT ...) alias ON a.x = alias.y`** needs an equality between a column of the
-  joined query and the rows before it. The rows of a joined query must fit in the memory a
-  query may use (`max_query_memory`); a larger one fails with `DB_ERR_LIMIT`
+  joined query and the rows before it. A joined query holds its rows in memory. If you set a positive
+  `max_query_memory`, a larger one fails with `DB_ERR_LIMIT`
   (`the query in JOIN holds more rows than max_query_memory allows`). Narrow the query with a
   `WHERE` or an aggregate, or join the collection itself.
 - **Permissions.** The query is read under the caller's label like any statement: its
@@ -889,8 +895,8 @@ SELECT id FROM authors ORDER BY name;
   `GRANT SELECT ON posts TO reader WHERE EXISTS (SELECT 1 FROM authors a WHERE a.id = posts.author AND a.team = 'core')`.
   [Permissions](permissions.md#policies-with-subqueries) has the guide.
 - **Large collections.** A subquery tied to the outer row by an equality (`p.author = a.id`)
-  stays fast without an index while the inner field's values fit a quarter of the memory a
-  query may use (`max_query_memory`); past that it reads the inner collection once per outer
+  stays fast without an index while the inner field's values fit the automatic index budget
+  (64 MiB by default). Beyond that it reads the inner collection once per outer
   row. For a larger one, create an index on the inner field
   (`CREATE INDEX posts_author ON posts(author)`) or declare it as a
   [reference](#references).
@@ -989,7 +995,7 @@ Refused with `DB_ERR_SYNTAX`: a window function in `WHERE`, `ON`, `GROUP BY`, `H
 (`ROWS` / `RANGE` / `GROUPS BETWEEN ...`) and named windows. `row_number`, `dense_rank`,
 `lag` and `lead` are functions only before a parenthesis, so fields of those names still
 work; `rank()` without `OVER` is the text search's score. The rows a window is over are held
-in memory: more than `max_query_memory` allows is `DB_ERR_LIMIT`.
+in memory. Exceeding an explicitly configured `max_query_memory` returns `DB_ERR_LIMIT`.
 
 ```sql
 SELECT region, SUM(amount) OVER (ORDER BY region) AS t FROM sales GROUP BY region;
@@ -1155,8 +1161,7 @@ SELECT count(*) AS n FROM posts;          -- {"n":0}
   that the same delete removes (the record itself, one its cascades reach, another record
   matched by the same `DELETE FROM`) never refuses it, so cycles and self-references delete
   as a whole. A delete that is refused changes nothing.
-- **Bounds.** One delete cascades at most 64 levels deep and over at most a million records;
-  past either it fails with `DB_ERR_LIMIT` and changes nothing.
+- **Depth.** A cascade past 1,000 levels returns `DB_ERR_LIMIT` and rolls back the delete.
 - **Schema changes.** `ADD FIELD ... REF` checks the ids existing records hold; `DROP FIELD`
   ends the reference and leaves the stored values; a collection cannot be dropped while a
   field of another collection references it.
@@ -1375,24 +1380,25 @@ are for people; they may change between versions, so do not parse them in an app
 
 ## Limits
 
-Every limit a statement can reach, with what a statement past it fails with. Nothing is
-changed by a statement that fails on one.
+See also [storage limits](storage.md#limits) for transactions, files and snapshots.
 
 | Limit | Value | Past it |
 | --- | --- | --- |
-| Statement text | 1 MiB, valid UTF-8 | `DB_ERR_LIMIT` (`statement longer than 1 MiB`); `DB_ERR_SYNTAX` with the offset of the first invalid byte (`the statement is not valid UTF-8`) |
+| Statement text | 1,000,000,000 UTF-8 bytes | `DB_ERR_LIMIT` for length, `DB_ERR_SYNTAX` for invalid UTF-8 |
 | Expression nesting | 1,000 levels | `DB_ERR_SYNTAX`: `the expression is nested too deeply (at most 1000 levels)` |
 | Nesting on a thread with a small stack | what its stack has room for at 8 KB a level (56 levels on 512 KB, 120 on 1 MB; never fewer than 16) | `DB_ERR_SYNTAX`: `the statement is nested too deeply for the stack of the thread that runs it` |
 | Sources in one query's join (its `FROM` and its `JOIN`s) | 64 | `DB_ERR_SYNTAX`: `a query joins more than 64 sources ...` |
 | Sources in a statement (every `FROM` and `JOIN` of the statement and of the queries inside it) | 256 | `DB_ERR_SYNTAX`: `the statement reads more than 256 sources ...: split it into several statements` |
 | Queries inside queries (subqueries, queries in `FROM` and `JOIN`) | 64 levels | `DB_ERR_SYNTAX`: `queries are nested too deeply (at most 64 levels)` |
-| Parameters of one statement | 999 | `DB_ERR_SYNTAX`: `too many parameters (limit 999)` |
+| Parameters of one statement | 32,766 | `DB_ERR_SYNTAX` |
 | Record id | 1024 bytes; in an `ID INTEGER` collection 0 to 2^53-1 | `DB_ERR_INVALID_ARG` |
 | Generated INTEGER id | 2^53-1 | `DB_ERR_LIMIT`: `collection inv: id counter exhausted` |
-| Document | `max_document_bytes`, 16 MB by default | `DB_ERR_LIMIT` |
+| Document | `max_document_bytes`, 1,000,000,000 bytes by default | `DB_ERR_LIMIT` |
 | Document nesting | a value inside at most 128 arrays and objects | `DB_ERR_LIMIT`; for an `UPDATE`: `UPDATE deep: the document of deep:1 would nest deeper than 128 levels` |
-| Memory of one query | `max_query_memory`, 256 MB by default | `ORDER BY`, `GROUP BY` and `DISTINCT` continue on disk, in a temporary file beside the database; a query in `JOIN` or a subquery's values that do not fit are `DB_ERR_LIMIT`, a join on a field without an index `DB_ERR_NO_INDEX` |
-| Cascade of one delete | 64 levels deep, 1,000,000 records | `DB_ERR_LIMIT`: `cascade: too deep`, `cascade: too many records` |
+| Memory of one query | No hard limit by default | `ORDER BY`, `GROUP BY` and `DISTINCT` spill to disk. An explicit `max_query_memory` can return `DB_ERR_LIMIT` or `DB_ERR_NO_INDEX`. |
+| Cascade of one delete | 1,000 levels | `DB_ERR_LIMIT` |
+| Declared fields per collection | 2,000 | `DB_ERR_LIMIT` |
+| Fields per B-tree index | 2,000, subject to the encoded key size below | `DB_ERR_INVALID_ARG` |
 | Indexed values of one record in one index | a third of a page together, each string counted up to 1,024 bytes | `DB_ERR_INVALID_ARG` |
 
 The limits on sources and on nesting count a `WITH` name where it is read: each use counts
@@ -1431,6 +1437,6 @@ name and the engine's message. The ones you will meet writing queries:
 | `DB_ERR_DENIED` | the handle's label lacks the privilege, or a policy rejected the row |
 | `DB_ERR_READONLY` | a write in a read transaction or on a replica |
 | `DB_ERR_BUSY` | another writer held the lock past the busy timeout |
-| `DB_ERR_LIMIT` | a document over `max_document_bytes` or nested deeper than 128, a query in `JOIN` or a subquery's values over `max_query_memory`, a statement over 1 MiB, an exhausted INTEGER counter, a cascade past its bound |
+| `DB_ERR_LIMIT` | a document over `max_document_bytes` or nested deeper than 128, a query in `JOIN` or a subquery's values over `max_query_memory`, a statement over 1,000,000,000 bytes, an exhausted INTEGER counter, a cascade past its bound |
 | `DB_ERR_TX_STATE` | `COMMIT` of a transaction that an earlier failure left unusable: `ROLLBACK` |
 | `DB_ERR_INTERRUPTED` | the query was interrupted or its async job cancelled |

@@ -1,6 +1,6 @@
 # Go SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Store scores and load a typed leaderboard](best-practices.md)
 
@@ -20,13 +20,13 @@ maintenance, the commit journal and replicas, and the worker pool ([API](api.md)
 ## Install
 
 ```sh
-go get github.com/naviko/edbe-releases/go@v0.1.10
+go get github.com/naviko/edbe-releases/go@v0.1.11
 ```
 
-Or download `edbe-go-0.1.10.tar.gz` from the releases, unpack it, and point your module at it:
+Or download `edbe-go-0.1.11.tar.gz` from the releases, unpack it, and point your module at it:
 
 ```sh
-go mod edit -require=github.com/naviko/edbe-releases/go@v0.1.10 -replace=github.com/naviko/edbe-releases/go=./edbe-go-0.1.10
+go mod edit -require=github.com/naviko/edbe-releases/go@v0.1.11 -replace=github.com/naviko/edbe-releases/go=./edbe-go-0.1.11
 ```
 
 ```go
@@ -203,7 +203,7 @@ e.Pos                             // 7: the byte offset in the SQL text
 ## Version
 
 ```go
-edbe.Version()      // "0.1.10"
+edbe.Version()      // "0.1.11"
 edbe.ABIVersion()   // 1, 13
 ```
 

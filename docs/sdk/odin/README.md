@@ -1,12 +1,12 @@
 # Odin SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Load the next scene from a graph](best-practices.md)
 
 The Odin package `edbe` declares the engine's C API for Odin, with helpers, and links the
 engine from the static library in its folder. Download the archive for your platform:
-`edbe-odin-0.1.10-<platform>.tar.gz`, where `<platform>` is `linux_amd64`, `linux_arm64`,
+`edbe-odin-0.1.11-<platform>.tar.gz`, where `<platform>` is `linux_amd64`, `linux_arm64`,
 `darwin_amd64` or `darwin_arm64`.
 
 ## Install
@@ -15,8 +15,8 @@ Unpack the archive and put its `edbe` folder (`edbe.odin` and `libedbe.a`) besid
 program, or anywhere a collection reaches:
 
 ```sh
-tar xzf edbe-odin-0.1.10-<platform>.tar.gz
-cp -R edbe-odin-0.1.10-<platform>/edbe ./edbe
+tar xzf edbe-odin-0.1.11-<platform>.tar.gz
+cp -R edbe-odin-0.1.11-<platform>/edbe ./edbe
 ```
 
 ```odin
@@ -211,7 +211,7 @@ its address); in your own package `delete(rows)` is Odin's built-in.
 ## Version
 
 ```odin
-edbe.version()   // "0.1.10"
+edbe.version()   // "0.1.11"
 ```
 
 ## Next

@@ -1,6 +1,6 @@
 # Rust SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Aggregate a batch of sensor readings](best-practices.md)
 
@@ -13,14 +13,14 @@ In `Cargo.toml`:
 
 ```toml
 [dependencies]
-edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.10" }
+edbe = { git = "https://github.com/naviko/edbe-releases", tag = "v0.1.11" }
 ```
 
-Or download `edbe-rust-0.1.10.tar.gz` from the releases, unpack it, and use the folder:
+Or download `edbe-rust-0.1.11.tar.gz` from the releases, unpack it, and use the folder:
 
 ```toml
 [dependencies]
-edbe = { path = "edbe-rust-0.1.10" }
+edbe = { path = "edbe-rust-0.1.11" }
 ```
 
 Requirements: Rust 2021 edition, 64-bit Linux or macOS. The crate has no dependencies.
@@ -210,7 +210,7 @@ db.query_as::<i64>("SELECT name FROM users", &[])
 ## Version
 
 ```rust
-edbe::version()       // "0.1.10"
+edbe::version()       // "0.1.11"
 edbe::abi_version()   // (1, 13)
 ```
 

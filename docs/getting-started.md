@@ -1,13 +1,13 @@
 # Getting started
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Everyday database tasks](query-cookbook.md#everyday-database-tasks) · [Auto-increment and unique constraints](query-cookbook.md#auto-increment-and-unique-constraints) · [Field types and indexes](field-types.md)
 
 ## Install
 
 Choose your [SDK](README.md#language-sdks) and download the matching package from
-[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
+[edbe 0.1.11](https://github.com/naviko/edbe-releases/releases/tag/v0.1.11).
 The engine is already compiled. Use `darwin_arm64` for Apple silicon,
 `darwin_amd64` for Intel Macs, `linux_arm64` for ARM64 Linux or `linux_amd64` for x64 Linux.
 

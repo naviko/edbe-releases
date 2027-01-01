@@ -1,6 +1,6 @@
 # Elixir API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Everything is in the module `Edbe`. A function that takes `conn` takes a database handle, and
 is then one transaction of its own, or a transaction of

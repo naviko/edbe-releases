@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 `edbe.QueryAs[T]` returns query errors unchanged. If a column's value does not fit the
 field it goes into, the call returns a nil slice and an `*edbe.ColumnError`, which names the
@@ -79,7 +79,7 @@ no error carries).
 | `DB_ERR_CORRUPT` | `StatusCorrupt` | -11 | the file failed validation |
 | `DB_ERR_VERSION` | `StatusVersion` | -12 | the file was written by an incompatible engine version |
 | `DB_ERR_NOMEM` | `StatusNoMem` | -13 | allocation failed |
-| `DB_ERR_LIMIT` | `StatusLimit` | -14 | a document over the size limit, a value inside more than 128 containers (also an `UPDATE ... SET` that would nest one that deep), a query over the memory limit, a statement over 1 MiB, a delete that cascades past 64 levels or a million records, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
+| `DB_ERR_LIMIT` | `StatusLimit` | -14 | a document over the size limit, a value inside more than 128 containers (also an `UPDATE ... SET` that would nest one that deep), a query over the memory limit, a statement over 1,000,000,000 bytes, a delete that cascades past 1,000 levels, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
 | `DB_ERR_TX_STATE` | `StatusTxState` | -15 | `COMMIT;` with no transaction open; any method of a `Tx`, or of a `Stmt` it prepared, after its `Commit` or `Rollback` (`the transaction has ended`); `Commit` of a transaction in which a statement failed half-way (`a statement failed half-way; the transaction can only be rolled back`) |
 | `DB_ERR_INTERRUPTED` | `StatusInterrupted` | -16 | a statement cancelled while it ran; the package has no call that cancels one |
 | `DB_ERR_DENIED` | `StatusDenied` | -17 | the transaction's label lacks the privilege, a policy rejected the row, or `GRANT`, `REVOKE`, `SET LABEL` ran under a label |

@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Complete .NET programs (top-level statements, `using Edbe;`). Each shows the exact values the
 calls return, as JSON.

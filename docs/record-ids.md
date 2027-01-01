@@ -1,6 +1,6 @@
 # Record ids
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Use the full **address** `collection:id` for key lookups, writes, deletes, links
 and traversal starts. In `users:lhkj324f`, the collection is `users` and the

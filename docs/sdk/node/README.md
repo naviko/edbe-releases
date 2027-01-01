@@ -1,6 +1,6 @@
 # Node and Bun SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Ingest a batch and stream a report](best-practices.md)
 
@@ -31,11 +31,11 @@ Two spellings of a record run through these pages. Its *address* is `collection:
 ## Install
 
 Download the Node package for your platform from
-[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
+[edbe 0.1.11](https://github.com/naviko/edbe-releases/releases/tag/v0.1.11).
 Use Node 20+ or Bun 1.1+. For example, on x64 Linux run
 
 ```sh
-npm install ./edbe-node-0.1.10-linux_amd64.tar.gz
+npm install ./edbe-node-0.1.11-linux_amd64.tar.gz
 ```
 
 With Bun, use `bun add` with the same archive. The package includes the addon and

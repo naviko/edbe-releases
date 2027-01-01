@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```odin
 import edbe "edbe"
@@ -73,8 +73,8 @@ For any other setting, fill an `Options` with `options_init` (the defaults below
 | `journal` | 0 | append every commit to `<path>.journal` for replicas and backups; needs `exclusive` ([journal and replicas](#journal-and-replicas)) |
 | `replica` | 0 | the file is written only by `journal_apply`; every other write is `.ERR_READONLY` |
 | `busy_timeout_ms` | 5000 | how long a write waits for another writer before `DB_ERR_BUSY` |
-| `max_document_bytes`, `max_query_memory`, `max_tx_memory` | 16 MB, 256 MB, 512 MB | the largest document, the memory one query may use, the memory one write transaction may use ([limits](../../storage.md#limits)) |
-| `max_traversal_depth`, `max_snapshots` | 16, 1024 | the deepest traversal and the most read transactions open at once |
+| `max_document_bytes`, `max_query_memory`, `max_tx_memory` | 1,000,000,000 bytes, 0, 0 | document size and optional [query and transaction memory limits](../../storage.md#limits) |
+| `max_traversal_depth`, `max_snapshots` | 16, 0 | the deepest traversal and an optional limit on read transactions open at once |
 
 ```odin
 o: edbe.Options
@@ -804,7 +804,7 @@ edbe.query_as(db, int, "SELECT COUNT(*) FROM users", allocator = context.temp_al
 | `errmsg(db)` / `errpos(db)` | the message of the handle's last failed call, and the byte offset of a syntax error (else -1); `errmsg(nil)` is why this thread's last `open` failed |
 | `tx_errmsg(tx)` / `tx_errpos(tx)` | the same for the transaction's last failed call |
 | `abi_version()` | `major << 16 \| minor`: `65549` (1.13) |
-| `version()` | the engine's version string, `"0.1.10"` |
+| `version()` | the engine's version string, `"0.1.11"` |
 
 A failure the SDK finds itself (an argument it does not bind, a nil `Tx`, a column that does
 not fit a field of `query_as` or a `column_` read) never reaches the engine; `errmsg` /

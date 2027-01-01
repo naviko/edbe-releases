@@ -33,7 +33,7 @@
  * not matter (since 1.10; before, it had to be the one that created it). What a call hands
  * back "until the calling thread's next call" is to be copied before the caller moves on.
  */
-#define EDBE_VERSION "0.1.10"
+#define EDBE_VERSION "0.1.11"
 #ifndef EDBE_H
 #define EDBE_H
 
@@ -126,11 +126,11 @@ typedef struct {
     uint8_t       exclusive;          /* refuse other processes */
     uint8_t       _pad;
     uint32_t      busy_timeout_ms;    /* wait for the writer slot; 0 = fail at once */
-    uint64_t      max_document_bytes;
-    uint64_t      max_query_memory;
-    uint64_t      max_tx_memory;
+    uint64_t      max_document_bytes; /* 0 = default (1,000,000,000 bytes) */
+    uint64_t      max_query_memory;   /* 0 = no hard limit, spill budget 256 MiB */
+    uint64_t      max_tx_memory;      /* 0 = no hard limit, file writes spill after 64 MiB */
     uint32_t      max_traversal_depth;
-    uint32_t      max_snapshots;
+    uint32_t      max_snapshots;      /* 0 = no per-handle limit */
     uint64_t      reserved0;          /* must be 0 */
     void        *(*alloc)(void *ctx, size_t size, size_t align);
     void         (*free)(void *ctx, void *ptr);
@@ -188,7 +188,7 @@ DB_Status db_open(const char *path, const DB_Options *options, DB **out_db);   /
 /* DB_ERR_BUSY leaves the handle usable. Free results, finalize statements and end transactions before closing. */
 DB_Status db_close(DB *db);
 uint32_t  db_abi_version(void);                 /* major << 16 | minor */
-const char *db_version(void);                   /* engine version, e.g. "0.1.10" (EDBE_VERSION of the matching header) */
+const char *db_version(void);                   /* engine version, e.g. "0.1.11" (EDBE_VERSION of the matching header) */
 const char *db_errmsg(const DB *db);            /* last error on this handle (any thread); db NULL: why the calling thread's last db_open failed */
 int32_t   db_errpos(const DB *db);              /* byte offset of a syntax error, or -1 */
 /* The last error raised by a call on this transaction (or on a statement or result of it):

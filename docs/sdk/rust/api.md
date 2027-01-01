@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```rust
 use edbe::{Database, Transaction, Statement, Rows, RowRef, Row, Cell, FromRow, FromValue, Mode, Options, Value, Stats, Interrupter, Error, Status, Result};
@@ -67,7 +67,7 @@ change only the fields you need:
 
 ```rust
 Options::default()
-// Options { mode: Default, read_only: false, create_if_missing: true, exclusive: false, busy_timeout_ms: 5000, max_document_bytes: 16777216, max_query_memory: 268435456, max_tx_memory: 536870912, max_traversal_depth: 16, max_snapshots: 1024, journal: false, wal_checkpoint_bytes: 16777216 }
+// Options { mode: Default, read_only: false, create_if_missing: true, exclusive: false, busy_timeout_ms: 5000, max_document_bytes: 1000000000, max_query_memory: 0, max_tx_memory: 0, max_traversal_depth: 16, max_snapshots: 0, journal: false, wal_checkpoint_bytes: 16777216 }
 
 let db = Database::open_with_options("app.edbe", &Options { busy_timeout_ms: 200, max_query_memory: 64 << 20, ..Default::default() })?;
 db.query("SELECT COUNT(*) AS n FROM users", &[])?;   // [{"n":1}]
@@ -83,11 +83,11 @@ Database::open_with_options("none.edbe", &Options { create_if_missing: false, ..
 | `create_if_missing` | `true` | create the file when it does not exist |
 | `exclusive` | `false` | refuse other processes while the handle is open (`DB_ERR_BUSY` for them) |
 | `busy_timeout_ms` | `5000` | how long a writer waits for another one ([one writer at a time](transactions.md#one-writer-at-a-time)); `0` fails at once |
-| `max_document_bytes` | 16 MiB | the largest document a write accepts (`DB_ERR_LIMIT` past it) |
-| `max_query_memory` | 256 MiB | the memory one query may use |
-| `max_tx_memory` | 512 MiB | the memory one write transaction may hold |
+| `max_document_bytes` | 1,000,000,000 bytes | the largest document a write accepts (`DB_ERR_LIMIT` past it) |
+| `max_query_memory` | 0 | optional memory limit for materialized results |
+| `max_tx_memory` | 0 | optional dirty page limit in memory or spill setting on disk |
 | `max_traversal_depth` | `16` | the most hops a traversal may take |
-| `max_snapshots` | `1024` | the most read transactions open at once |
+| `max_snapshots` | 0 | optional limit on read transactions open at once |
 | `journal` | `false` | record every commit in `<path>.journal` for replicas and backups (a file opened `exclusive`; [replication](../../operations.md#change-capture-and-replication)) |
 | `wal_checkpoint_bytes` | 16 MiB | in `Mode::Fast`, the length of log that starts a checkpoint |
 
@@ -412,7 +412,7 @@ db.clear_commit_hook()?;                                                        
 | `query("EXPLAIN SELECT ...", ..)` | `Vec<Row>` | how the statement would be answered ([diagnostics](../../query-language.md#diagnostics)) |
 | `query("ANALYZE SELECT ...", ..)` | `Vec<Row>` | the same after running it, with `actual_rows` and `ns` |
 | `execute("ANALYZE;", &[])` | `()` | refresh the statistics the choice between indexes relies on |
-| `edbe::version()` | `String` | the engine's version, `"0.1.10"` |
+| `edbe::version()` | `String` | the engine's version, `"0.1.11"` |
 | `edbe::abi_version()` | `(u32, u32)` | the C ABI version, `(1, 13)` |
 
 ### stats(), stats_reset(), index_seeks(index)

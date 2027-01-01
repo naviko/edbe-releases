@@ -1,10 +1,10 @@
 # C API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Import numeric samples in one call](sdk/c/best-practices.md)
 
-The [native archive](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10)
+The [native archive](https://github.com/naviko/edbe-releases/releases/tag/v0.1.11)
 for your platform contains `edbe.h`, the stable ABI (1.13) used by every binding.
 Link `libedbe.a` statically or `libedbe.so` / `libedbe.dylib` dynamically.
 
@@ -51,7 +51,7 @@ Conventions:
 | `DB_ERR_NOT_FOUND` | -1 | record, field, index or journal position absent |
 | `DB_ERR_EXISTS` | -2 | insert on an existing key, create of an existing collection or index |
 | `DB_ERR_INVALID_ARG` | -3 | bad argument, malformed address, wrong id kind, a `DB_TYPE_JSON` value that is not JSON, a text value or document that is not UTF-8, the key of a record being written that is not UTF-8, an encoded document that is not one well-formed value, a `page_size` that is not a power of two from 512 to 32768, a value subquery that returned more than one row, a `SUM` of integers past 64 bits |
-| `DB_ERR_SYNTAX` | -4 | the statement did not parse (`db_errpos`), is not UTF-8, has more than 999 parameters, nests an expression more than 1,000 levels deep or deeper than the calling thread's stack has room for, joins more than 64 sources in one query, reads more than 256 in all, or nests queries more than 64 deep |
+| `DB_ERR_SYNTAX` | -4 | the statement did not parse (`db_errpos`), is not UTF-8, has more than 32,766 parameters, nests an expression more than 1,000 levels deep or deeper than the calling thread's stack has room for, joins more than 64 sources in one query, reads more than 256 in all, or nests queries more than 64 deep |
 | `DB_ERR_SCHEMA` | -5 | a statement names something the schema does not have, such as a collection that does not exist |
 | `DB_ERR_NO_INDEX` | -6 | a join on a field without an index, over a collection too large for a quarter of `max_query_memory`; the message names the field to index |
 | `DB_ERR_CONFLICT` | -7 | unique index violation; journal entry out of order |
@@ -61,7 +61,7 @@ Conventions:
 | `DB_ERR_CORRUPT` | -11 | the file or a journal entry fails its checks; `db_check` found problems |
 | `DB_ERR_VERSION` | -12 | the database format or index encoding is unsupported |
 | `DB_ERR_NOMEM` | -13 | allocation failure |
-| `DB_ERR_LIMIT` | -14 | a limit hit: document size, a value nested in more than 128 arrays or objects, query or transaction memory, statement length, more than 999 parameters given to `db_submit`, exhausted INTEGER counter, a cascading delete past 64 levels or a million records |
+| `DB_ERR_LIMIT` | -14 | a limit hit: document size, a value nested in more than 128 arrays or objects, query or transaction memory, statement length, more than 32,766 parameters given to `db_submit`, exhausted INTEGER counter, more than 2,000 declared fields, a cascading delete past 1,000 levels |
 | `DB_ERR_TX_STATE` | -15 | call not valid in the transaction's state |
 | `DB_ERR_INTERRUPTED` | -16 | cancelled by `db_interrupt`, `db_tx_interrupt` or `db_cancel` |
 | `DB_ERR_DENIED` | -17 | permission or policy refused it |
@@ -88,7 +88,7 @@ address as text, `"users:1"`). The `id` column of results is the record's own id
 | `db_open(path, options, &db)` | open or create; `NULL` or `":memory:"` for in-memory; `options` may be `NULL` for the defaults. A failed open returns no handle: `db_errmsg(NULL)` says why, and the `log` callback, when set, receives the same message |
 | `db_close(db)` | stop the pool, release the file and free the handle. Returns `DB_ERR_BUSY` and keeps the handle usable while a transaction, result or prepared statement is open. End transactions, free results and finalize statements before retrying |
 | `db_abi_version()` | `major << 16 \| minor` (`0x1000D`) |
-| `db_version()` | the engine version string, `"0.1.10"` (`EDBE_VERSION` in the matching header) |
+| `db_version()` | the engine version string, `"0.1.11"` (`EDBE_VERSION` in the matching header) |
 | `db_errmsg(db)`, `db_errpos(db)`, `db_status_str(s)` | diagnostics on the handle |
 | `db_errmsg(NULL)` | why the calling thread's last `db_open` failed, for example `cannot create /x/y.edbe: No such file or directory`; empty after an open that succeeded |
 | `db_tx_errmsg(tx)`, `db_tx_errpos(tx)` | the last error raised by a call on this transaction (or on its statements and results) |
@@ -111,11 +111,11 @@ address as text, `"users:1"`). The `id` column of results is the record's own id
 | `create_if_missing` | 1 | create the file when it does not exist |
 | `exclusive` | 0 | refuse other processes the file; required for `journal` |
 | `busy_timeout_ms` | 5000 | how long a write waits for the writer slot before `DB_ERR_BUSY`; 0 fails at once |
-| `max_document_bytes` | 16 MB | the largest document; past it `DB_ERR_LIMIT` |
-| `max_query_memory` | 256 MB | the memory one query may hold; past it a sort, `GROUP BY` and `DISTINCT` continue on disk, a query in `JOIN` is `DB_ERR_LIMIT` |
-| `max_tx_memory` | 512 MB | the memory one write transaction may hold. A file-backed database: past an eighth of it the transaction's changed pages are written to disk before the commit, and nothing is refused (in `DB_MODE_FAST` a commit holds at most 4 GB of pages); `:memory:`: past it `DB_ERR_LIMIT` |
+| `max_document_bytes` | 1,000,000,000 | largest document in bytes, checked before and after encoding |
+| `max_query_memory` | 0 | optional memory limit for materialized results. Sorts, grouping and distinct sets spill at 256 MiB unless configured. |
+| `max_tx_memory` | 0 | optional limit on dirty pages in `:memory:`. File-backed transactions spill at one eighth of the setting or 64 MiB by default. See [storage limits](storage.md#limits). |
 | `max_traversal_depth` | 16 | the most hops a traversal follows |
-| `max_snapshots` | 1024 | read transactions open at once on the handle; one more is `DB_ERR_BUSY` |
+| `max_snapshots` | 0 | optional per-handle limit on open read transactions. Files using the shared reader table have 252 slots. |
 | `alloc`, `free`, `alloc_ctx` | `NULL` | a host allocator for the handle's memory |
 | `log`, `log_ctx` | `NULL` | `log(ctx, level, msg)` receives the engine's messages |
 | `journal` | 0 | record every commit in `<path>.journal` ([below](#commit-journal-and-replication)); a file database opened with `exclusive` |

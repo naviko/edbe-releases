@@ -1,6 +1,6 @@
 # Encryption
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 edbe encrypts values, not the file: the fields you choose are stored encrypted, and everything
 else stays readable and indexed as always. The key is given once, when the database is

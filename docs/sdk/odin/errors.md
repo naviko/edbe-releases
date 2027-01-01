@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Every call returns an `edbe.Status`: `.OK` (0) on success (`.ROW` and `.DONE`, 1 and 2, are
 the C API's stepping results), or a negative error. Three calls say more about a failure:
@@ -61,7 +61,7 @@ case .ERR_BUSY:   // retry
 | `.ERR_CORRUPT` | -11 | the file failed validation |
 | `.ERR_VERSION` | -12 | the file was written by an incompatible engine version |
 | `.ERR_NOMEM` | -13 | allocation failed |
-| `.ERR_LIMIT` | -14 | a document over the size limit, a value inside more than 128 containers, a query over the memory limit, a statement over 1 MiB, a delete that cascades past 64 levels or a million records, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
+| `.ERR_LIMIT` | -14 | a document over the size limit, a value inside more than 128 containers, a query over the memory limit, a statement over 1,000,000,000 bytes, a delete that cascades past 1,000 levels, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1, 9007199254740991) |
 | `.ERR_TX_STATE` | -15 | a call that is not valid in the transaction's current state: `COMMIT` with no transaction open, any call given a `Tx` that `commit` or `rollback` ended (they set it to `nil`) |
 | `.ERR_INTERRUPTED` | -16 | the statement was cancelled |
 | `.ERR_DENIED` | -17 | the label lacks the privilege, a policy rejected the row, or a statement only an unlabelled handle may run (`GRANT`, `SET LABEL`) ran under a label |

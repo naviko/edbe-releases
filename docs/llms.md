@@ -1,6 +1,6 @@
 # Guide for AI assistants
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 This page is for AI coding assistants and the developers who use them. It lists what edbe is,
 the rules that differ from SQL databases you may know, and the patterns to generate. Paste it
@@ -99,7 +99,7 @@ the [field guide](field-types.md) for types and indexes.
     `{"p.name": ...}`).
 19. **Limits:** an expression nests at most 1,000 levels, fewer on a thread with a small stack
     (56 on 512 KB; use `x IN (...)` for long lists of alternatives), a query joins at most 64 sources, a statement reads at most 256 sources and
-    nests queries 64 deep, a statement is at most 1 MiB of UTF-8 text, and a value sits inside
+    nests queries 64 deep, a statement is at most 1,000,000,000 bytes of UTF-8 text, and a value sits inside
     at most 128 containers (`DB_ERR_LIMIT`).
 
 ## Statement cheat sheet

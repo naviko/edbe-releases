@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```js
 const { Database, Transaction, Statement, EdbeError } = require("edbe");
@@ -411,7 +411,7 @@ Returns the C ABI version of the linked engine, currently `{ major: 1, minor: 13
 
 ### Database.version()
 
-The engine's version string: `"0.1.10"`.
+The engine's version string: `"0.1.11"`.
 
 ### Database.asyncBackend
 

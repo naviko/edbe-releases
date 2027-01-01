@@ -1,6 +1,6 @@
 # Python SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Serve a tenant's notes](best-practices.md)
 
@@ -31,11 +31,11 @@ collection (`"team8x"`, `100`); the `collection` column gives the collection nam
 ## Install
 
 Download the Python package for your platform from
-[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
+[edbe 0.1.11](https://github.com/naviko/edbe-releases/releases/tag/v0.1.11).
 For example, on x64 Linux run
 
 ```sh
-python3 -m pip install ./edbe-python-0.1.10-linux_amd64.tar.gz
+python3 -m pip install ./edbe-python-0.1.11-linux_amd64.tar.gz
 ```
 
 ```python

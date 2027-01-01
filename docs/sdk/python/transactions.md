@@ -1,6 +1,6 @@
 # Transactions
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Implicit: one call, one transaction
 
@@ -125,6 +125,8 @@ with db.begin("read") as tx:
 ## Async
 
 `aquery` / `aexecute` / `asubmit` are each one transaction of their own, off the event loop.
+For one independent write, use `await db.aexecute(sql, *args)`. Wrapping it in
+`atransaction` adds separate calls to a worker for begin and commit.
 For several statements in one transaction off the loop, use `atransaction` (or `abegin`,
 whose transaction you end yourself):
 

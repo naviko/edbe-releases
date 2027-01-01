@@ -1,6 +1,6 @@
 # edbe documentation
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 edbe is an embedded database for applications: JSON documents, graph relationships, full-text
 and vector search, schemas, permissions and transactions in one file, with no server to run.

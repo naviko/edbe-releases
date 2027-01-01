@@ -1,6 +1,6 @@
 # Transactions
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Implicit: one statement, one transaction
 

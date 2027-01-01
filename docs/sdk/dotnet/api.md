@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```csharp
 using Edbe;   // Database, Transaction, AsyncTransaction, Statement, Row, Reader, Values, ColumnType, RecordId, Options, Mode, Durability, EdbeException
@@ -40,7 +40,7 @@ Opens or creates the database file. `":memory:"` is process-local and discarded 
 | `CreateIfMissing` | `true` | create the file when it does not exist; otherwise a missing file throws `DB_ERR_IO` |
 | `Exclusive` | `false` | refuse other processes |
 | `Journal` / `Replica` | `false` | enable the commit journal with `Exclusive = true` or open a replica for journal replay |
-| `MaxDocumentBytes`, `MaxQueryMemory`, `MaxTxMemory` | engine defaults | byte limits per document, query and transaction |
+| `MaxDocumentBytes`, `MaxQueryMemory`, `MaxTxMemory` | 1,000,000,000 bytes, 0, 0 | document size and optional [query and transaction memory limits](../../storage.md#limits) |
 | `MaxTraversalDepth`, `MaxSnapshots` | engine defaults | traversal depth and simultaneous snapshots |
 | `BusyTimeoutMs` | 5000 | how long a write waits for another writer before `DB_ERR_BUSY` |
 
@@ -350,7 +350,7 @@ that stand or fall together, with other work of the program between them, begin 
 | `Compact(string destPath)` | | write a compacted copy |
 | `Checkpoint()` | | `Mode.Fast`: move recent commits into the main file, so it can be copied on its own; does nothing in the other modes |
 | `Database.AbiVersion()` | `(int Major, int Minor)` | static; `(1, 13)` |
-| `Database.Version()` | `string` | static; the engine's version, `"0.1.10"` |
+| `Database.Version()` | `string` | static; the engine's version, `"0.1.11"` |
 | `Dispose()` | | finalizes idle statements and closes the handle. An active call, live reader, running statement or open transaction can raise `DB_ERR_BUSY`. Release it and retry. The database stays usable, but statements already finalized stay closed |
 
 ```csharp

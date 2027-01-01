@@ -1,6 +1,6 @@
 # Backups and maintenance
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Back up
 
@@ -90,9 +90,8 @@ Three things an operator does:
 - **Refresh the statistics after large imports or deletions.** edbe chooses between the
   indexes of a collection from statistics about your data; `ANALYZE;` brings them up to date.
   It returns no rows.
-- **Create the index a statement asks for.** A join on a field without an index works until
-  the joined collection outgrows a quarter of `max_query_memory` (64 MB by default); the
-  statement then fails with `DB_ERR_NO_INDEX` and names the field. `CREATE INDEX` on that
+- **Create the index a statement asks for.** If you set a positive `max_query_memory` and
+  an automatic join index exceeds a quarter of it, the statement fails with `DB_ERR_NO_INDEX` and names the field. `CREATE INDEX` on that
   field, or declaring it as a reference, lifts the bound
   ([relationships](relationships.md#joins-and-indexes)).
 - **Check that a query takes the index you made for it.** `EXPLAIN SELECT ...` returns how a

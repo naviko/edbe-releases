@@ -1,6 +1,6 @@
 # Examples
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Complete Odin procedures. Each assumes these imports and the helper `new_id`, and shows the
 values the calls return, a typed row as `fmt.println` prints it (generated UUIDs differ on

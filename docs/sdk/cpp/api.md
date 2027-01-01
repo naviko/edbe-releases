@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Everything is in namespace `edbe`, in `edbe.hpp`. A call that fails throws `edbe::Error`
 (`code`: the `DB_ERR_*` status; `what()`: the status name and the message). Examples show the
@@ -47,7 +47,7 @@ returns nothing.
 | `set_commit_hook(fn, deleted_docs = false)` | `void` | call `fn(txid, changes)` after every commit ([change sets](../../c-api.md#change-sets)) |
 | `query_async(sql)`, `execute_async(sql)` | `std::future<std::vector<Row>>`, `std::future<void>` | the call on a thread of its own |
 | `query_async(sql, done)` | `void` | `done(rows, error)` on a thread of its own; `error` is null on success |
-| `Database::version()` | `const char*` | the engine's version, `"0.1.10"` |
+| `Database::version()` | `const char*` | the engine's version, `"0.1.11"` |
 | `handle()` | `DB*` | the C handle, for a call of the [C API](../../c-api.md) the header does not wrap |
 
 ```cpp

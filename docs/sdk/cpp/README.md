@@ -1,12 +1,12 @@
 # C++ SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Search a catalogue without materializing every row](best-practices.md)
 
 `edbe.hpp` is one header over the [C API](../../c-api.md): `edbe::Database`, `Transaction`,
 `Statement`, `Reader` and `Row` (C++17, no other dependency). It comes with the engine in the
-archive for your platform, `edbe-0.1.10-<platform>.tar.gz`, where `<platform>` is
+archive for your platform, `edbe-0.1.11-<platform>.tar.gz`, where `<platform>` is
 `linux_amd64`, `linux_arm64`, `darwin_amd64` or `darwin_arm64`: `edbe.hpp`, `edbe.h` and the
 static library `libedbe.a`. Nothing of edbe is compiled but the header.
 
@@ -16,8 +16,8 @@ Unpack the archive and compile your program with its folder on the include path 
 library on the link line. On Linux:
 
 ```sh
-tar xzf edbe-0.1.10-linux_amd64.tar.gz
-g++ -std=c++17 -Iedbe-0.1.10-linux_amd64 app.cpp edbe-0.1.10-linux_amd64/libedbe.a -lm -ldl -pthread -o app
+tar xzf edbe-0.1.11-linux_amd64.tar.gz
+g++ -std=c++17 -Iedbe-0.1.11-linux_amd64 app.cpp edbe-0.1.11-linux_amd64/libedbe.a -lm -ldl -pthread -o app
 ```
 
 ```cpp

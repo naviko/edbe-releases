@@ -1,6 +1,6 @@
 # Storage, durability and concurrency
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Files
 
@@ -84,7 +84,7 @@ and writes straight to the main file use a separate version per commit.
 | `walCheckpointBytes` | `wal_checkpoint_bytes` | `WalCheckpointBytes` | 16 MB | `fast` mode: how large `app.edbe.wal` grows before its commits are moved into the main file |
 | | `create_if_missing` | `CreateIfMissing` | on | create the file when it does not exist |
 | | `exclusive` | `Exclusive` | off | refuse other processes the file; required for `journal` |
-| | `max_document_bytes`, `max_query_memory`, `max_tx_memory` | | 16 MB, 256 MB, 512 MB | memory [limits](#limits) |
+| | `max_document_bytes`, `max_query_memory`, `max_tx_memory` | | 1,000,000,000 bytes, 0, 0 | memory [limits](#limits) |
 
 Python takes every field of the [C API's options](c-api.md#lifecycle) by name; see each SDK's
 API reference.
@@ -131,8 +131,11 @@ tx.commit();                                                 // undefined
 
 ## Limits
 
-Every limit has a status a caller can match on, and a request past one changes nothing.
-Python and C let you change the three memory limits when opening the database.
+Set limits when opening the database. By default, a query or write transaction can
+grow beyond its working memory budget. A nonzero `max_query_memory` or
+`max_tx_memory` opts into the checks below. These settings do not bound total
+process memory. Concurrent calls, transaction bookkeeping and working buffers
+can all use additional RAM.
 
 | Limit | Value | Option (Python) | Past it |
 | --- | --- | --- | --- |
@@ -140,16 +143,21 @@ Python and C let you change the three memory limits when opening the database.
 | database file | 4,294,967,294 pages, the count SQLite allows: 16 TiB (17.6 TB) with the default 4 KB pages, 128 TiB with 32 KB pages | `page_size` | `DB_ERR_LIMIT` at the commit that would pass it: `the database file is full: a file holds at most 4294967294 pages of 4096 bytes` |
 | record id | 1024 bytes (less with pages under 4096 bytes) | | `DB_ERR_INVALID_ARG` |
 | generated `ID INTEGER` ids | up to 2^53-1 | | `DB_ERR_LIMIT` |
-| document size | 16 MB | `max_document_bytes` | `DB_ERR_LIMIT` |
-| memory per query | 256 MB | `max_query_memory` | `ORDER BY`, `GROUP BY` and `DISTINCT` continue on disk; a query in `JOIN` that does not fit is `DB_ERR_LIMIT`; a join on a field without an index may hold a quarter of it (64 MB by default) and past that fails with `DB_ERR_NO_INDEX`, naming the field to index |
-| memory per write transaction | 512 MB | `max_tx_memory` | a file: none, pages past an eighth of it (64 MB) are written to disk before the commit (in `fast` mode a commit holds at most 4 GB of pages); `:memory:`: `DB_ERR_LIMIT` |
-| statement text | 1 MiB | | `DB_ERR_LIMIT` |
+| document size | 1,000,000,000 bytes of input or encoded document | `max_document_bytes` | `DB_ERR_LIMIT` |
+| memory per query | 0 (no hard limit) | `max_query_memory` | Sorts, grouping and distinct sets spill at 256 MiB by default. An explicit budget can return `DB_ERR_LIMIT` for operations that keep rows in memory, or `DB_ERR_NO_INDEX` for an automatic join index over a quarter of the budget. |
+| memory per write transaction | 0 (no hard limit) | `max_tx_memory` | File-backed writes spill dirty pages after 64 MiB by default. A positive setting changes the spill threshold to one eighth of the setting, with a minimum of 64 pages. In `:memory:` a positive setting limits dirty pages and exceeding it returns `DB_ERR_LIMIT`. |
+| statement text | 1,000,000,000 UTF-8 bytes | | `DB_ERR_LIMIT` |
+| bound parameters per statement | 32,766 | | `DB_ERR_SYNTAX` when parsing SQL, `DB_ERR_LIMIT` for extra values passed to `db_submit` |
+| declared fields per collection | 2,000 | | `DB_ERR_LIMIT` |
+| WAL entry | 4,294,967,295 bytes including frame headers and metadata | | `DB_ERR_LIMIT` |
+| journal payload | 64 MiB of application metadata per commit | | `DB_ERR_LIMIT` |
+| concurrent snapshots | 0 (no per-handle limit) | `max_snapshots` | `DB_ERR_BUSY` at an explicit limit or when all 252 shared reader slots are occupied on a file using the shared reader table |
 | nesting of an expression | 1,000 levels, and what the calling thread's stack has room for (8 KB a level) | | `DB_ERR_SYNTAX` |
 | nesting of a value in a document | inside at most 128 arrays or objects, also after an `UPDATE` | | `DB_ERR_LIMIT` |
 | sources joined in one query | 64 | | `DB_ERR_SYNTAX` |
 | sources read by one statement | 256 | | `DB_ERR_SYNTAX` |
 | queries nested inside queries | 64 levels | | `DB_ERR_SYNTAX` |
-| cascade of one delete | 64 levels deep, 1,000,000 records | | `DB_ERR_LIMIT` |
+| cascade of one delete | 1,000 levels | | `DB_ERR_LIMIT` |
 | text | valid UTF-8 | | `DB_ERR_SYNTAX` for a statement; `DB_ERR_INVALID_ARG` for a parameter, the id of a record being written, a label or a principal |
 
 The filesystem and the process address space can impose lower limits.

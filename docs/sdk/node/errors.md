@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Every engine failure throws an `EdbeError` (a subclass of `Error`) whose `message` is `"<STATUS>: <engine message>"`, or
 just `"<STATUS>"` when the engine has no message, with these properties:
@@ -45,7 +45,7 @@ Match on `code`, not on the message text; messages are for people.
 | `DB_ERR_CORRUPT` | -11 | the file failed validation. `check()` does not throw it: it returns the report with `problems` |
 | `DB_ERR_VERSION` | -12 | the file was written by an incompatible engine version |
 | `DB_ERR_NOMEM` | -13 | allocation failed |
-| `DB_ERR_LIMIT` | -14 | a document over the size limit or nested more than 128 containers deep, a query over the memory limit, a statement over 1 MiB, a delete that cascades past 64 levels or a million records, an `ID INTEGER` counter past 2^53 - 1 (9007199254740991) |
+| `DB_ERR_LIMIT` | -14 | a document over the size limit or nested more than 128 containers deep, a query over the memory limit, a statement over 1,000,000,000 bytes, a delete that cascades past 1,000 levels, an `ID INTEGER` counter past 2^53 - 1 (9007199254740991) |
 | `DB_ERR_TX_STATE` | -15 | `COMMIT` / `ROLLBACK` with no transaction open, `BEGIN` with one already open on the handle, a call on a `Transaction` after its `commit()` or `rollback()` (`the transaction has ended`) |
 | `DB_ERR_INTERRUPTED` | -16 | cancelled by `interrupt()` or by an async call's `signal` |
 | `DB_ERR_DENIED` | -17 | the handle's label lacks the privilege, a policy rejected the row, or a system-only statement (such as `CREATE COLLECTION`) ran under a label |

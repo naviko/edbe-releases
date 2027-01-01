@@ -1,6 +1,6 @@
 # API reference
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ```python
 from edbe import Database, Transaction, Statement, Result, EdbeError, File, FormatError
@@ -37,8 +37,8 @@ Options are the fields of the C `DB_Options` struct, by name:
 | `create_if_missing` | 1 | create the file when it does not exist |
 | `exclusive` | 0 | refuse other handles and processes (`DB_ERR_BUSY` at their open); required for `journal` |
 | `busy_timeout_ms` | 5000 | how long a write waits for another writer before `DB_ERR_BUSY` |
-| `max_document_bytes`, `max_query_memory`, `max_tx_memory` | 16 MB, 256 MB, 512 MB | the largest document, the memory one query may use and the memory one write transaction may use (on a file a transaction writes its pages past an eighth of it to disk instead); past one a call raises `DB_ERR_LIMIT` ([limits](../../storage.md#limits)) |
-| `max_traversal_depth`, `max_snapshots` | 16, 1024 | the deepest traversal and the most snapshots open at once |
+| `max_document_bytes`, `max_query_memory`, `max_tx_memory` | 1,000,000,000 bytes, 0, 0 | document size and optional [query and transaction memory limits](../../storage.md#limits) |
+| `max_traversal_depth`, `max_snapshots` | 16, 0 | the deepest traversal and an optional limit on snapshots open at once |
 | `journal` | 0 | record every commit in `<path>.journal` (replication, backup tailing); needs `exclusive=1` |
 | `replica` | 0 | the file changes only through `journal_apply`; writes fail with `DB_ERR_READONLY` |
 
@@ -253,7 +253,7 @@ Cancels the statement running on this handle from another thread; it raises
 | `compact(dest_path)` | `None` | write a compacted copy |
 | `checkpoint()` | `None` | `"fast"`: move recent commits into the main file, so it can be copied on its own |
 | `Database.abi_version()` | `(major, minor)` | static; `(1, 13)` |
-| `Database.version()` | `str` | static; the engine's version string, `"0.1.10"` |
+| `Database.version()` | `str` | static; the engine's version string, `"0.1.11"` |
 | `close()` | `None` | finalizes statements created by `db.prepare()`, then closes the database. The context manager does the same on exit |
 
 Finish running calls, close results and end transactions before closing the database.

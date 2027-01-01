@@ -1,6 +1,6 @@
 # Errors
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Every call returns `edbe::Result<T>`, and every failure is an `edbe::Error`:
 
@@ -50,7 +50,7 @@ Match on `kind()` (or `name` / `status`), not on the message text; messages are 
 | `DB_ERR_CORRUPT` | -11 | `Corrupt` | the file failed validation; from `Database::check`, the `message` is the report that lists the problems |
 | `DB_ERR_VERSION` | -12 | `Version` | the file was written by an incompatible engine version |
 | `DB_ERR_NOMEM` | -13 | `NoMem` | allocation failed |
-| `DB_ERR_LIMIT` | -14 | `Limit` | a document over the size limit (`Options::max_document_bytes`), a value inside more than 128 containers, a query over the memory limit, a statement over 1 MiB, a delete that cascades past 64 levels or a million records, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1) |
+| `DB_ERR_LIMIT` | -14 | `Limit` | a document over the size limit (`Options::max_document_bytes`), a value inside more than 128 containers, a query over the memory limit, a statement over 1,000,000,000 bytes, a delete that cascades past 1,000 levels, an exhausted `ID INTEGER` counter (the next generated id would pass 2^53 - 1) |
 | `DB_ERR_TX_STATE` | -15 | `TxState` | `COMMIT` with no transaction open (`no transaction open`), or after a failure that left the transaction unusable: roll it back |
 | `DB_ERR_INTERRUPTED` | -16 | `Interrupted` | a statement stopped by `Database::interrupt` or a transaction's `Interrupter`; the transaction stays open |
 | `DB_ERR_DENIED` | -17 | `Denied` | the label lacks the privilege, a policy rejected the row, or a system-only statement (`GRANT`, `SET LABEL`, schema changes) ran under a label |

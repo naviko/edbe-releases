@@ -1,6 +1,6 @@
 # C# and .NET best practices
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Save and load a game region
 
@@ -41,7 +41,9 @@ while (reader.Read())
   An `INSERT` rejects duplicate ids. Use `Put` for intentional full replacements.
 - Dispose readers at the end of the load, before doing rendering or awaiting I/O.
   Dispose transactions and statements before the database.
-- In a web service use [async transactions](api.md) and pass a `CancellationToken`.
+- For a single independent write, use `await db.ExecuteAsync(sql, ct, ...)`.
+  Use an [async transaction](transactions.md#async) when several steps must commit
+  together and you need to await each step. Pass the request's `CancellationToken`.
   Keep the authenticated label and principal on the request's transaction and keep
   network calls outside the write transaction.
 

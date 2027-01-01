@@ -1,6 +1,6 @@
 # Relationships
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
 
@@ -148,7 +148,7 @@ be:
 | the joined collection's `id` (`ON u.id = p.owner`) | any |
 | a field declared as a reference (`owner REF users`) | any |
 | a field with an index (`CREATE INDEX projects_owner ON projects(owner)`) | any |
-| any other field | what fits in a quarter of the memory a query may use (`max_query_memory`: 64 MB of the default 256 MB) |
+| any other field | available memory by default, or a quarter of an explicit `max_query_memory` |
 
 A join past that last bound fails with `DB_ERR_NO_INDEX`, and the message names the field:
 `JOIN on p.owner has no index, and the collection is too large to index in memory for one

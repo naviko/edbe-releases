@@ -1,6 +1,6 @@
 # Performance
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 What to choose and declare to keep queries and writes fast. None of it changes what a query
 returns.
@@ -65,11 +65,10 @@ db.query("SELECT COUNT(*) AS n FROM events");
 | similar spellings | `CREATE TEXT INDEX ... TRIGRAM` | `similar(field, ?) > c` |
 | nearest vectors | `CREATE VECTOR INDEX`, with `LISTS` for large collections | `ORDER BY distance(...) LIMIT k` |
 
-Joins and subqueries work on any field without an index. A join on a field without an index
-may hold a quarter of `max_query_memory` (64 MB by default); past that it fails with
-`DB_ERR_NO_INDEX` and names the field. Create an index on the joined field, or declare it as a
-reference: the join then has no such bound, and a subquery tied to the outer row stays fast
-([joins and indexes](relationships.md#joins-and-indexes)).
+Joins and subqueries work on unindexed fields. A join can build a temporary
+index in memory. If you set `max_query_memory`, the index may use up to a quarter
+of it. For repeated joins, [index the field](relationships.md#joins-and-indexes)
+or declare it as a reference.
 
 An index costs a little on every write to its collection. Create the ones your queries use,
 and drop the ones they do not.
@@ -108,19 +107,16 @@ EXPLAIN SELECT name FROM users WHERE city = 'M-001';
 
 ## Bound memory
 
-`max_query_memory` (256 MB by default) controls query memory. `max_tx_memory`
-(512 MB) controls dirty page buffers. Transaction bookkeeping, spill maps and
-working buffers can take additional memory, especially for large batches. A query of any size reads its rows in constant
-memory; an `ORDER BY`, `GROUP BY` or `DISTINCT` that does not fit continues on disk, in a
-temporary file beside the database (slower: keep the limit above what your usual queries
-sort or group). A write transaction on a file keeps an eighth of `max_tx_memory` (64 MB by
-default) of the pages it changes in memory and writes the rest to disk before it commits (in
-`default` and `durable` mode to their places in the database file, in `fast` mode to a
-temporary file beside it, copied into the log at the commit), so its size is bounded by the
-disk; in a `:memory:` database one past `max_tx_memory` fails with `DB_ERR_LIMIT` and changes
-nothing. Lower them where many queries run at once on a small
-machine; raise them for large one-off jobs. An `ORDER BY` over a large result is not refused
-for its size. Python and C set them when opening the database ([limits](storage.md#limits)).
+Sorts, grouping and distinct sets spill to disk after 256 MiB by default.
+Window functions and some joins and subqueries keep data in RAM. Set
+`max_query_memory` at open to change the spill budget and enforce an explicit
+limit on those operations. Exceeding that limit can fail the statement.
+
+File-backed writes spill changed pages after 64 MiB by default. Fast mode uses
+a temporary file and copies its pages into the WAL at commit. Each WAL entry
+must fit in a 32-bit length including metadata. Other modes write pages directly
+to their final locations. In a memory database, set `max_tx_memory` to limit
+dirty pages. Both memory settings default to zero. See [storage limits](storage.md#limits).
 
 ## Keep the file compact
 

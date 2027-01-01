@@ -1,6 +1,6 @@
 # Odin best practices
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 ## Load the next scene from a graph
 

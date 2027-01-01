@@ -1,6 +1,6 @@
 # Application files and game saves
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 Use EDBE as the format for a game save, drawing, project or recording. You
 choose the extension and a format name. A single file holds SQL records,

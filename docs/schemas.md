@@ -1,6 +1,6 @@
 # Schemas and constraints
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [SQL cookbook](query-cookbook.md) · [Field types and indexes](field-types.md)
 
@@ -368,10 +368,10 @@ DELETE folders:docs;                                  -- (no rows)
 DELETE folders:root;                                  -- (no rows)
 ```
 
-**How far a cascade goes.** One delete cascades at most 64 levels deep and over at most a
-million records. Past either bound it fails with `DB_ERR_LIMIT` (`cascade: too deep`,
-`cascade: too many records`) and changes nothing; delete such a tree in parts, from the leaves
-or a few levels at a time.
+**How far a cascade goes.** A cascading delete can follow 1,000 levels of
+references. A deeper cascade returns `DB_ERR_LIMIT` and rolls back the delete.
+The depth counts relationships along a path, so many children of one parent
+still count as one level.
 
 ### Query through a reference
 

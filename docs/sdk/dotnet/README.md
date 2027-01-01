@@ -1,6 +1,6 @@
 # .NET SDK
 
-**edbe 0.1.10 (Alpha)**
+**edbe 0.1.11 (Alpha)**
 
 [Best practices · Save and load a game region](best-practices.md)
 
@@ -32,12 +32,12 @@ what `WHERE id = ?` compares against.
 ## Install
 
 Download the .NET package for your platform from
-[edbe 0.1.10](https://github.com/naviko/edbe-releases/releases/tag/v0.1.10).
+[edbe 0.1.11](https://github.com/naviko/edbe-releases/releases/tag/v0.1.11).
 For example, on x64 Linux run these commands in the project directory.
 
 ```sh
-tar xzf edbe-dotnet-0.1.10-linux_amd64.tar.gz
-dotnet add package Edbe --source ./edbe-dotnet-0.1.10-linux_amd64
+tar xzf edbe-dotnet-0.1.11-linux_amd64.tar.gz
+dotnet add package Edbe --source ./edbe-dotnet-0.1.11-linux_amd64
 ```
 
 ```csharp
